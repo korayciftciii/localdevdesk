@@ -1,0 +1,78 @@
+{
+  "name": "is-yonetim",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Lokal is yonetim uygulamasi",
+  "main": "out/main/index.js",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "start": "electron-vite build && electron-vite preview",
+    "typecheck": "tsc --noEmit",
+    "postinstall": "node node_modules/electron/install.js",
+    "dist": "electron-vite build && electron-builder --win"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@tiptap/extension-code-block-lowlight": "^3.35.3",
+    "@tiptap/extension-highlight": "^3.35.3",
+    "@tiptap/extension-image": "^3.35.3",
+    "@tiptap/extension-list": "^3.35.3",
+    "@tiptap/extension-table": "^3.35.3",
+    "@tiptap/extensions": "^3.35.3",
+    "@tiptap/pm": "^3.35.3",
+    "@tiptap/react": "^3.35.3",
+    "@tiptap/starter-kit": "^3.35.3",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/ssh2": "^1.15.6",
+    "@vitejs/plugin-react": "^6.4.0",
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/xterm": "^6.0.0",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "electron-vite": "^6.0.0",
+    "lowlight": "^3.3.0",
+    "lucide-react": "^1.96.0",
+    "radix-ui": "^1.10.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "sonner": "^2.0.8",
+    "tailwind-merge": "^3.7.3",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.6"
+  },
+  "dependencies": {
+    "ssh2": "^2.0.0"
+  },
+  "author": "is-yonetim",
+  "build": {
+    "appId": "local.isyonetim",
+    "productName": "Is Yonetim",
+    "npmRebuild": false,
+    "files": [
+      "out/**",
+      "build/icon.png",
+      "package.json"
+    ],
+    "directories": {
+      "output": "${env.LOCALAPPDATA}/is-yonetim-build"
+    },
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": "always",
+      "shortcutName": "İş Yönetim",
+      "artifactName": "IsYonetim-Kurulum.${ext}"
+    }
+  }
+}
