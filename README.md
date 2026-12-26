@@ -1,82 +1,212 @@
-# İş Yönetim
+<div align="center">
 
-Lokal çalışan iş yönetim uygulaması (Electron + React + shadcn/Radix + SQLite).
+<img src="build/icon.png" alt="LocalDevDesk icon" width="96" />
 
-## İlk kullanım
+# LocalDevDesk
 
-İlk açılışta kullanıcı adı ve şifre (en az 10 karakter, iki kez) sorulur. Sonradan
-Profil sayfasındaki **Şifre değiştir** ile değiştirilir.
+**A local-first, encrypted desktop workspace for engineers.**
+Projects, tasks, time tracking, files, notes and SSH terminals in one app, with no server and no account.
 
-## Komutlar
+[![Stars](https://img.shields.io/github/stars/korayciftciii/localdevdesk?style=flat&logo=github)](https://github.com/korayciftciii/localdevdesk/stargazers)
+[![Forks](https://img.shields.io/github/forks/korayciftciii/localdevdesk?style=flat&logo=github)](https://github.com/korayciftciii/localdevdesk/forks)
+[![Issues](https://img.shields.io/github/issues/korayciftciii/localdevdesk?style=flat)](https://github.com/korayciftciii/localdevdesk/issues)
+[![Last commit](https://img.shields.io/github/last-commit/korayciftciii/localdevdesk?style=flat)](https://github.com/korayciftciii/localdevdesk/commits/main)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue?style=flat)](LICENSE)
 
-    npm install
-    npm run dev     # geliştirme modu
-    npm run dist    # %LOCALAPPDATA%\is-yonetim-build\IsYonetim-Kurulum.exe üretir
+![Platform](https://img.shields.io/badge/platform-Windows-0078D6?style=flat)
+![Electron](https://img.shields.io/badge/Electron-45-47848F?style=flat&logo=electron&logoColor=white)
+![React](https://img.shields.io/badge/React-19-61DAFB?style=flat&logo=react&logoColor=black)
+![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?style=flat&logo=typescript&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-node%3Asqlite-003B57?style=flat&logo=sqlite&logoColor=white)
 
-## Veriler
+</div>
 
-`data/app.db` ve `data/objects/`. Kurulu uygulama da bu proje klasörünü kullanır
-(yol build sırasında gömülür; klasörü taşırsan yeniden `npm run dist` ve kurulum yap).
-Uygulamayı kaldırmak veya güncellemek verilere dokunmaz.
+---
 
-## Dosyalar
+## Contents
 
-Her projenin klasör yapısı vardır: yeni klasör, sürükleyip taşıma, sağ tık menüsü, arama.
-Bilgisayardan klasör sürüklersen alt klasörleriyle yüklenir. Açtığın dosyada yaptığın
-değişiklik geri kaydedilmez; güncel halini yeniden yükle.
+- [Why](#why)
+- [Features](#features)
+- [Getting started](#getting-started)
+- [Where your data lives](#where-your-data-lives)
+- [Security](#security)
+- [Backup and restore](#backup-and-restore)
+- [Keyboard shortcuts](#keyboard-shortcuts)
+- [Project structure](#project-structure)
+- [Contributing](#contributing)
+- [Star history](#star-history)
+- [License](#license)
 
-## Görevler ve hatırlatmalar
+## Why
 
-Görevler sütunlar arasında sürüklenir. "Hatırlat" alanı Windows bildirimi gönderir. Uygulama
-kapalıysa bildirim gelmez. Çarpıya basınca arka planda çalışsın mı, tamamen kapansın mı diye sorulur
-(Profil sayfasından değiştirilebilir).
-Kasa kilitliyken bildirimde görev başlığı gösterilmez.
+Work information tends to end up scattered: tasks in one SaaS tool, server passwords in a text file, documents in a cloud drive. LocalDevDesk keeps all of it on your own machine, organised by **workspace → project**, and encrypts the sensitive parts.
 
-## Görevler ve dashboard
+The interface is available in Turkish (default) and English.
 
-Sütunlar workspace'e özeldir: ekle, adlandır, sırala, sil. "Tamamlanmış sayılsın" işaretli sütundaki
-görevler biter. Karta tıklayınca detay sayfası: alt görevler, dosyalar, yorumlar.
-Proje ilerlemesi: ana görevlerin ortalaması; bitmemiş görev, biten alt görevleri oranında sayılır.
+## Features
 
-## Görünüm ve dil
+### Workspaces and projects
+- Separate workspaces (for example one per company or client), each with its own icon or image and colour.
+- Project pages with tabs: Overview, Work Plan, Board, Time, Files and Notes.
+- Project progress calculated from tasks and their sub-tasks.
+- Dashboard with statistics across everything.
 
-Profil → Görünüm: koyu / açık / sistem teması, Türkçe / English. Çeviriler `src/shared/i18n.ts` içinde;
-anahtar Türkçe metnin kendisidir. Takvimde biten görevler, geçmiş etkinlikler ve ödenen
-yenilemeler üstü çizili kalır.
+### Tasks and planning
+- Kanban board with custom columns per workspace (add, rename, reorder, delete, mark as "done").
+- Task detail page with sub-tasks, attachments, comments, priority, due date and estimate.
+- Work breakdown structure (WBS): work package → task → sub-task, numbered `1.2.3`.
+- Windows notifications for reminders.
 
-## Proje sayfası, WBS ve zaman takibi
+### Time tracking
+- One running timer at a time, visible in the sidebar.
+- The timer stops when the vault is locked, the computer sleeps or the app quits.
+- Reports by date range, estimate vs. actual, manual entries and CSV export.
 
-Proje sekmeleri: Genel Bakış, İş Planı (iş paketi → görev → alt görev, 1.2.3), Pano, Zaman, Dosyalar, Notlar.
-Sayaç aynı anda tek görevde çalışır; kasa kilitlenince, bilgisayar uyuyunca ve uygulama kapanınca durur.
-Zaman sayfasında raporlar ve CSV çıktısı var. Bir kayıt, başladığı güne yazılır.
+### Files
+- Folder tree per project with drag and drop, context menu and search.
+- Dropping a folder from your computer uploads it with its sub-folders.
+- A global Files page per workspace.
+- Files are stored encrypted. Edits made after **Open** are not written back; upload the new version.
 
-## Notlar, yapışkan notlar, widget
+### Notes
+- Rich text editor: headings, lists, checklists, tables, code blocks with syntax highlighting and images.
+- Sticky notes that float on the desktop, and a desktop widget.
+- Quick note from anywhere with a global shortcut.
 
-Editör: başlık, liste, onay listesi, tablo, kod bloğu, görsel (şifreli saklanır).
-`Ctrl+Alt+Shift+N` hızlı yapışkan not, `Ctrl+Alt+Shift+W` widget. Kısayollar Profil → Kısayollar'dan değişir.
-Loglar sayfası canlı akış gösterir; diske (`data/logs`) yalnızca genel mesajlar yazılır, ayrıntılar bellekte kalır.
-Kasa kilitliyken masaüstü pencereleri içerik göstermez.
+### Servers and terminal
+- Saved SSH servers (password authentication), with in-app terminal tabs.
+- IP addresses are masked on the cards, with copy buttons.
+- A copied password is cleared from the clipboard after 30 seconds.
+- The server's host key is remembered on first connection; a changed key blocks the connection.
 
-## Takvim, abonelikler, web siteleri
+### Calendar, subscriptions and links
+- Calendar combining events, task deadlines and subscription renewals. Completed items stay visible, struck through.
+- Subscription tracking with renewal dates and payment history.
+- Saved websites with a screenshot preview, opened in your default browser.
 
-Takvimde etkinlikler, görev son tarihleri ve yenilemeler birlikte görünür (güne çift tık: yeni etkinlik).
-Abonelikte "Yenilendi" tarihi bir dönem ileri alır. Site önizlemesi, sayfanın o anki ekran
-görüntüsüdür; tıklayınca varsayılan tarayıcıda açılır.
+### App
+- Dark, light and system themes.
+- Configurable keyboard shortcuts.
+- Live log page with level and source filters, search, pause, copy and save.
+- Idle auto-lock (15 minutes by default), tray icon, optional start with Windows.
 
-## Yedekleme
+> Reminders are only delivered while the app is running. When you close the window you are asked whether it should stay in the background or quit.
 
-Profil ve ayarlar sayfasından. Varsayılan otomatik yedek: `Belgeler\IsYonetim-Yedek`, günde bir.
-Düzen: `snapshots/<tarih>/app.db` ve ortak `objects/`. Son 30 yedek tutulur.
-Yeni bilgisayarda: ilk kurulum ekranında "Yedekten geri yükle" de.
+## Getting started
 
-## Güvenlik
+### Requirements
+- Windows 10 or 11. Other platforms are not supported or tested.
+- [Node.js](https://nodejs.org/) 22.12 or newer.
 
-- Adlar, açıklamalar, notlar, sunucu bilgileri ve yüklenen dosyalar AES-256-GCM ile şifrelidir.
-- Rastgele veri anahtarı, kullanıcı adı + şifreden scrypt ile türetilen anahtarla kilitlenip
-  SQLite'a yazılır. Şifre saklanmaz. **Unutulursa veriler geri gelmez.**
-- Şifrelenmeyenler: kayıtlar arası ilişkiler, tarih ve dosya boyutları, workspace rengi.
-- Bir dokümanı "Aç" deyince çözülmüş kopyası geçici klasöre yazılır; kilitleyince ve kapatınca silinir.
+### Run from source
 
-## Lisans
+```bash
+git clone https://github.com/korayciftciii/localdevdesk.git
+cd localdevdesk
+npm install
+npm run dev
+```
 
-[MIT](LICENSE)
+On first launch you choose a username and a password (at least 10 characters).
+
+### Build the installer
+
+```bash
+npm run dist
+```
+
+This produces `%LOCALAPPDATA%\localdevdesk-build\LocalDevDesk-Setup.exe`. The installer is not code-signed, so Windows SmartScreen may warn you.
+
+### Scripts
+
+| Command | Description |
+|---|---|
+| `npm run dev` | Development mode with hot reload |
+| `npm run build` | Build into `out/` |
+| `npm start` | Build and preview |
+| `npm run typecheck` | TypeScript type check |
+| `npm run dist` | Build the Windows installer |
+
+## Where your data lives
+
+| Path | Contents |
+|---|---|
+| `data/app.db` | SQLite database |
+| `data/objects/` | Encrypted files and images |
+| `data/logs/` | Application log |
+
+The `data` folder is inside the **project directory**, and the installed app uses it too: the path is embedded at build time.
+
+- Updating or uninstalling the app does not touch your data.
+- **If you move or delete the project folder, your data goes with it.** After moving it, build and install again.
+- Set the `IS_YONETIM_DATA` environment variable to use another folder, for example for testing.
+- `data/` is listed in `.gitignore`. Keep it that way.
+
+## Security
+
+- Names, descriptions, notes, server credentials and uploaded files are encrypted with **AES-256-GCM**.
+- A random data key encrypts the content. That key is wrapped with a key derived from your username and password with **scrypt**, and stored in SQLite.
+- The password is never stored. **If you forget it, your data cannot be recovered.**
+- While the vault is locked, desktop notes and notifications show no content.
+- The log written to disk holds generic messages only; details stay in memory and are lost when the app quits. Logs you copy or save yourself include those details in plain text.
+
+**Not encrypted:** relations between records, dates, file sizes, colours, settings, window positions and backup history.
+
+**Temporary files:** opening a document writes a decrypted copy to a temporary folder, which is removed when the vault is locked or the app is closed.
+
+This project has not had an independent security audit.
+
+## Backup and restore
+
+Configure it on the **Profile and settings** page.
+
+- Automatic backup once a day to `Documents\IsYonetim-Yedek` by default.
+- Manual backup to any folder or a removable drive.
+- The last 30 backups are kept. Layout: `snapshots/<date>/app.db` plus a shared `objects/` folder.
+- Backups contain the same encrypted data, so your password is still required to read them.
+- On a new computer, choose **Restore from backup** on the first setup screen.
+
+## Keyboard shortcuts
+
+Change them in **Profile → Shortcuts**.
+
+| Action | Default | Works in background |
+|---|---|---|
+| Quick sticky note | `Ctrl+Alt+Shift+N` | Yes |
+| Show / hide widget | `Ctrl+Alt+Shift+W` | Yes |
+| Bring app to front | not set | Yes |
+| Lock | not set | Yes |
+| Collapse / expand sidebar | `Ctrl+B` | No |
+
+## Project structure
+
+```text
+src/
+├── main/       Electron main process: database, encryption, IPC, SSH, backup, tray
+├── preload/    Safe bridge exposed to the renderer (window.api)
+├── renderer/   React UI (features/, components/ui/, lib/)
+└── shared/     Types, translations and shortcut definitions
+```
+
+**Stack:** Electron, electron-vite, React, TypeScript, Tailwind CSS, Radix UI in the shadcn style, TipTap, xterm.js, ssh2 and Node's built-in `node:sqlite`.
+
+## Contributing
+
+Issues and pull requests are welcome.
+
+1. Fork the repository and create a branch.
+2. Make your change and run `npm run typecheck`.
+3. Open a pull request describing what changed and why.
+
+Notes for contributors:
+- Code comments and UI source strings are in Turkish. A translation key is the Turkish string itself; add the English text in `src/shared/i18n.ts`.
+- Database migrations must be additive so existing data is never lost.
+- Never commit anything from `data/`.
+
+## Star history
+
+[![Star History Chart](https://api.star-history.com/svg?repos=korayciftciii/localdevdesk&type=Date)](https://star-history.com/#korayciftciii/localdevdesk&Date)
+
+## License
+
+[MIT](LICENSE) © 2026 Koray ÇİFTÇİ

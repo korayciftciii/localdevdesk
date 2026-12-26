@@ -66,7 +66,7 @@ export function Logs() {
           await window.api.clipboard.write(text())
           toast.success(tx('Kopyalandı'))
         })}><Copy /></Button>
-        <Button variant="ghost" size="icon" title={tx('Dosyaya kaydet')} onClick={() => void attempt(() => window.api.saveText('is-yonetim.log', text()))}><Download /></Button>
+        <Button variant="ghost" size="icon" title={tx('Dosyaya kaydet')} onClick={() => void attempt(() => window.api.saveText('localdevdesk.log', text()))}><Download /></Button>
         <Button variant="ghost" size="icon" title={tx('Log klasörünü aç')} onClick={() => void attempt(() => window.api.logs.openFolder())}><FolderOpen /></Button>
         <Button variant="ghost" size="icon" title={tx('Ekranı temizle')} onClick={() => setClearedAt(entries.at(-1)?.id ?? 0)}><Trash2 /></Button>
       </PageHeader>

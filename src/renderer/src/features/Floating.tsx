@@ -29,7 +29,7 @@ function Frame({ title, color, actions, onClose, children }: { title: ReactNode;
 
 export function Locked() {
   return (
-    <Frame title="İş Yönetim" onClose={() => window.close()}>
+    <Frame title="LocalDevDesk" onClose={() => window.close()}>
       <div className="flex flex-1 flex-col items-center justify-center gap-3 p-4 text-center text-muted-foreground">
         <Lock />
         <p>{tx('Kilitli. İçerik girişten sonra görünür.')}</p>
@@ -113,7 +113,7 @@ export function Widget() {
 
   return (
     <Frame
-      title="İş Yönetim"
+      title="LocalDevDesk"
       actions={
         <Button variant="ghost" size="icon" className="size-7" title={tx('Uygulamayı aç')} aria-label={tx('Uygulamayı aç')} onClick={() => void window.api.desktop.showMain()}>
           <ExternalLink />

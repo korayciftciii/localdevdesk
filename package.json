@@ -1,9 +1,33 @@
 {
-  "name": "is-yonetim",
+  "name": "localdevdesk",
   "version": "0.1.0",
   "private": true,
+  "description": "Local-first, encrypted desktop workspace for engineers: projects, tasks, time tracking, notes and SSH terminals",
+  "author": {
+    "name": "Koray ÇİFTÇİ",
+    "url": "https://github.com/korayciftciii"
+  },
   "license": "MIT",
-  "description": "Lokal is yonetim uygulamasi",
+  "homepage": "https://github.com/korayciftciii/localdevdesk#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/korayciftciii/localdevdesk.git"
+  },
+  "bugs": {
+    "url": "https://github.com/korayciftciii/localdevdesk/issues"
+  },
+  "keywords": [
+    "electron",
+    "react",
+    "typescript",
+    "sqlite",
+    "local-first",
+    "encryption",
+    "ssh",
+    "task-management",
+    "time-tracking",
+    "notes"
+  ],
   "main": "out/main/index.js",
   "scripts": {
     "dev": "electron-vite dev",
@@ -50,10 +74,9 @@
   "dependencies": {
     "ssh2": "^2.0.0"
   },
-  "author": "is-yonetim",
   "build": {
-    "appId": "local.isyonetim",
-    "productName": "Is Yonetim",
+    "appId": "io.github.korayciftciii.localdevdesk",
+    "productName": "LocalDevDesk",
     "npmRebuild": false,
     "files": [
       "out/**",
@@ -61,7 +84,7 @@
       "package.json"
     ],
     "directories": {
-      "output": "${env.LOCALAPPDATA}/is-yonetim-build"
+      "output": "${env.LOCALAPPDATA}/localdevdesk-build"
     },
     "win": {
       "target": "nsis",
@@ -71,8 +94,8 @@
       "oneClick": true,
       "perMachine": false,
       "createDesktopShortcut": "always",
-      "shortcutName": "İş Yönetim",
-      "artifactName": "IsYonetim-Kurulum.${ext}"
+      "shortcutName": "LocalDevDesk",
+      "artifactName": "LocalDevDesk-Setup.${ext}"
     }
   }
 }

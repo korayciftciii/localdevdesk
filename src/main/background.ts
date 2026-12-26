@@ -65,7 +65,7 @@ function checkReminders(): void {
   if (!due.length) return
   // Kilitliyken başlık çözülemez: yalnızca genel bir uyarı gösterilir, içerik girişten sonra gelir.
   if (!isUnlocked()) {
-    if (!lockedNoticeShown) notify('İş Yönetim', tx('Bekleyen {0} hatırlatman var. Görmek için giriş yap.', due.length))
+    if (!lockedNoticeShown) notify('LocalDevDesk', tx('Bekleyen {0} hatırlatman var. Görmek için giriş yap.', due.length))
     lockedNoticeShown = true
     return
   }
@@ -113,7 +113,7 @@ export function refreshTray(): void {
 export function startBackground(quit: () => void): void {
   const icon = nativeImage.createFromPath(join(app.getAppPath(), 'build/icon.png')).resize({ width: 16, height: 16 })
   tray = new Tray(icon)
-  tray.setToolTip('İş Yönetim')
+  tray.setToolTip('LocalDevDesk')
   quitApp = quit
   refreshTray()
   tray.on('click', showWindow)

@@ -13,7 +13,7 @@ import { dataKey, decrypt, encrypt, keyedHash } from './vault'
 import { tx } from './i18n'
 
 const root = join(dataDir, 'objects')
-const tempRoot = join(app.getPath('temp'), 'is-yonetim-acilan')
+const tempRoot = join(app.getPath('temp'), 'localdevdesk-opened')
 const objectPath = (hash: string): string => join(root, hash.slice(0, 2), hash)
 
 export function createFolder(projectId: number, parentId: number | null, name: string): number {

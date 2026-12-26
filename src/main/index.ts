@@ -24,7 +24,7 @@ function createWindow(): void {
     minWidth: 900,
     minHeight: 600,
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#09090b' : '#fafafa',
-    title: 'İş Yönetim',
+    title: 'LocalDevDesk',
     // Windows ile açılışta yalnızca tepside başlar.
     show: !process.argv.includes('--hidden'),
     autoHideMenuBar: true,
@@ -44,7 +44,7 @@ function createWindow(): void {
     void dialog
       .showMessageBox(win, {
         type: 'question',
-        title: 'İş Yönetim',
+        title: 'LocalDevDesk',
         message: tx('Uygulama tamamen kapatılsın mı?'),
         detail: tx('Arka planda çalışırsa hatırlatmalar gelmeye devam eder. Tamamen kapatırsan açık SSH oturumları da kapanır.'),
         buttons: [tx('Arka planda çalışsın'), tx('Tamamen kapat'), tx('Vazgeç')],
@@ -76,7 +76,7 @@ function createWindow(): void {
 
 if (!app.requestSingleInstanceLock()) app.quit()
 else {
-  app.setAppUserModelId('local.isyonetim')
+  app.setAppUserModelId('io.github.korayciftciii.localdevdesk')
   app.on('second-instance', showWindow)
   app.on('before-quit', () => (quitting = true))
   app.whenReady().then(async () => {

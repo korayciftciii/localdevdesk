@@ -342,7 +342,7 @@ export function registerIpc(): void {
     refreshTray()
     return next
   })
-  handle('settings:testNotification', () => notify('İş Yönetim', tx('Bildirimler çalışıyor.')))
+  handle('settings:testNotification', () => notify('LocalDevDesk', tx('Bildirimler çalışıyor.')))
 
   const pickFolder = async (e: IpcMainInvokeEvent, title: string): Promise<string | null> =>
     (await dialog.showOpenDialog(window(e), { title, properties: ['openDirectory', 'createDirectory'] })).filePaths[0] ?? null
