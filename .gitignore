@@ -32,3 +32,6 @@ id_ed25519*
 .idea/
 Thumbs.db
 .DS_Store
+
+# npm run licenses ile üretilir
+THIRD-PARTY-NOTICES.txt

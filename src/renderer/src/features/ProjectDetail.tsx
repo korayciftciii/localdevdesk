@@ -12,13 +12,16 @@ import { locale, tx } from '@/lib/i18n'
 import { dueLabel, isOverdue, progress, withTime } from '@/lib/tasks'
 import { dayOf, formatMinutes, totalMinutes } from '@/lib/time'
 import { cn, formatDate } from '@/lib/utils'
+import { CodeBrowser } from './CodeBrowser'
+import { Commands } from './Commands'
+import { leave } from '@/lib/docs'
 import { Files } from './Files'
 import { Notes } from './Notes'
 import { Tasks } from './Tasks'
 import { TimeReport } from './TimeReport'
 import { WorkPlan } from './WorkPlan'
 
-type Tab = 'overview' | 'plan' | 'board' | 'time' | 'docs' | 'notes'
+type Tab = 'overview' | 'plan' | 'board' | 'time' | 'docs' | 'code' | 'notes' | 'commands'
 
 export function ProjectDetail({
   project, onBack, onEdit, onRemove
@@ -31,7 +34,7 @@ export function ProjectDetail({
   const [tab, setTab] = useState<Tab>('overview')
   const [openTask, setOpenTask] = useState<number>()
   const tabs: [Tab, string][] = [
-    ['overview', tx('Genel Bakış')], ['plan', tx('İş Planı')], ['board', tx('Pano')], ['time', tx('Zaman')], ['docs', tx('Dosyalar')], ['notes', tx('Notlar')]
+    ['overview', tx('Genel Bakış')], ['plan', tx('İş Planı')], ['board', tx('Pano')], ['time', tx('Zaman')], ['docs', tx('Dosyalar')], ['code', tx('Kod')], ['notes', tx('Notlar')], ['commands', tx('Komutlar')]
   ]
   // Plan veya genel bakıştan görev açılınca pano sekmesinde detayı gösterilir.
   const open = (taskId: number) => {
@@ -44,27 +47,27 @@ export function ProjectDetail({
       <PageHeader
         title={
           <span className="flex items-center gap-2">
-            <Button variant="ghost" size="icon" title={tx('Geri')} onClick={onBack}><ArrowLeft /></Button>
+            <Button variant="ghost" size="icon" title={tx('Geri')} onClick={() => leave(onBack)}><ArrowLeft /></Button>
             {project.name}
           </span>
         }
         subtitle={project.description}
       >
-        <div className="flex gap-1 rounded-lg bg-secondary/50 p-1">
-          {tabs.map(([id, label]) => (
-            <Button key={id} size="sm" variant="ghost" className={cn(tab === id && 'bg-background')} onClick={() => {
-              setOpenTask(undefined)
-              setTab(id)
-            }}>
-              {label}
-            </Button>
-          ))}
-        </div>
         <Button variant="ghost" size="icon" title={tx('Düzenle')} onClick={onEdit}><Pencil /></Button>
         <ConfirmButton title={tx('"{0}" silinsin mi?', project.name)} description={tx('Projenin dokümanları silinir. Notlar ve sunucular workspace\'te kalır.')} onConfirm={onRemove}>
           <Button variant="ghost" size="icon" title={tx('Sil')}><Trash2 /></Button>
         </ConfirmButton>
       </PageHeader>
+      <nav className="flex shrink-0 gap-1 overflow-x-auto border-b px-4 py-1.5">
+        {tabs.map(([id, label]) => (
+          <Button key={id} size="sm" variant="ghost" className={cn('shrink-0', tab === id && 'bg-accent')} onClick={() => leave(() => {
+            setOpenTask(undefined)
+            setTab(id)
+          })}>
+            {label}
+          </Button>
+        ))}
+      </nav>
       <div className="min-h-0 flex-1">
         {tab === 'overview' ? (
           <Overview project={project} onOpen={open} onTab={setTab} />
@@ -76,6 +79,10 @@ export function ProjectDetail({
           <TimeReport workspaceId={project.workspaceId} projectId={project.id} />
         ) : tab === 'docs' ? (
           <Files projectId={project.id} />
+        ) : tab === 'code' ? (
+          <CodeBrowser projectId={project.id} />
+        ) : tab === 'commands' ? (
+          <Commands workspaceId={project.workspaceId} projectId={project.id} />
         ) : (
           <Notes workspaceId={project.workspaceId} projectId={project.id} />
         )}

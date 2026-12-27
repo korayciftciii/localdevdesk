@@ -13,7 +13,7 @@ const csp: Plugin = {
       tag: 'meta',
       attrs: {
         'http-equiv': 'Content-Security-Policy',
-        content: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: appimg:"
+        content: "default-src 'self'; script-src 'self'; font-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: appimg: blob:; media-src blob:; frame-src blob:; object-src blob:"
       },
       injectTo: 'head-prepend'
     }

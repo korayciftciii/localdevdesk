@@ -1,17 +1,21 @@
 import { useEffect, useRef, useState } from 'react'
 import { FitAddon } from '@xterm/addon-fit'
 import { Terminal } from '@xterm/xterm'
-import { RotateCw, SquareTerminal, X } from 'lucide-react'
+import { PanelRight, RotateCw, SquareTerminal, X } from 'lucide-react'
+import type { Server } from '@shared/types'
+import { TerminalSide, type TerminalActions } from './TerminalSide'
 import { Button } from '@/components/ui/button'
 import { Empty } from '@/components/page'
 import { attempt, cn, errorMessage } from '@/lib/utils'
 import { tx } from '@/lib/i18n'
 
-export interface TerminalTab { id: string; serverId: number; title: string; closed?: boolean }
+export interface TerminalTab { id: string; serverId: number; title: string; workspaceId: number; projectId: number | null; closed?: boolean }
 
 export function Terminals({
-  tabs, active, visible, onActivate, onClose, onStatus
+  tabs, active, visible, workspaceId, onConnect, onActivate, onClose, onStatus
 }: {
+  workspaceId: number | undefined
+  onConnect: (server: Server) => void
   tabs: TerminalTab[]
   active: string
   visible: boolean
@@ -21,9 +25,33 @@ export function Terminals({
 }) {
   // Kart üzerinden "Bağlantıyı kes" ile aktif sekme kapanmışsa sonuncuyu göster.
   const shownId = tabs.some((t) => t.id === active) ? active : tabs.at(-1)?.id
-  if (tabs.length === 0) return <Empty icon={SquareTerminal} text={tx('Açık terminal yok. Sunucular sayfasından Bağlan\'a tıkla.')} />
+  const shown = tabs.find((t) => t.id === shownId)
+  // Yan paneldeki komutlar açık sekmenin terminaline yazılır.
+  const actions = useRef(new Map<string, TerminalActions>())
+  const [side, setSide] = useState(() => localStorage.getItem('terminalSide') !== 'closed')
+  const toggleSide = () => {
+    localStorage.setItem('terminalSide', side ? 'closed' : 'open')
+    setSide(!side)
+  }
+  const panel = visible && workspaceId !== undefined && (
+    <TerminalSide
+      workspaceId={shown?.workspaceId ?? workspaceId}
+      tab={shown}
+      actions={() => (shownId ? actions.current.get(shownId) : undefined)}
+      onConnect={onConnect}
+    />
+  )
+  if (tabs.length === 0) {
+    return (
+      <div className="flex h-full">
+        <div className="min-w-0 flex-1"><Empty icon={SquareTerminal} text={tx('Açık terminal yok. Sağdan bir sunucu seçip bağlan.')} /></div>
+        {panel}
+      </div>
+    )
+  }
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex h-full">
+    <div className="flex min-w-0 flex-1 flex-col">
       <div className="flex gap-1 overflow-x-auto border-b p-2">
         {tabs.map((tab) => (
           <div key={tab.id} className={cn('flex shrink-0 items-center rounded-md', tab.id === shownId && 'bg-accent')}>
@@ -31,17 +59,21 @@ export function Terminals({
             <Button variant="ghost" size="icon" className="size-7" title={tx('Kapat')} onClick={() => onClose(tab.id)}><X /></Button>
           </div>
         ))}
+        <span className="flex-1" />
+        <Button variant="ghost" size="icon" className="size-8 shrink-0" title={tx('Komut ve sunucu paneli')} aria-pressed={side} onClick={toggleSide}><PanelRight /></Button>
       </div>
       <div className="relative min-h-0 flex-1">
         {tabs.map((tab) => (
-          <TerminalView key={tab.id} tab={tab} shown={visible && tab.id === shownId} onStatus={onStatus} />
+          <TerminalView key={tab.id} tab={tab} shown={visible && tab.id === shownId} onStatus={onStatus} actions={actions.current} />
         ))}
       </div>
+    </div>
+    {side && panel}
     </div>
   )
 }
 
-function TerminalView({ tab, shown, onStatus }: { tab: TerminalTab; shown: boolean; onStatus: (id: string, closed: boolean) => void }) {
+function TerminalView({ tab, shown, onStatus, actions }: { tab: TerminalTab; shown: boolean; onStatus: (id: string, closed: boolean) => void; actions: Map<string, TerminalActions> }) {
   const host = useRef<HTMLDivElement>(null)
   const view = useRef<{ term: Terminal; fit: FitAddon }>(undefined)
   const [attemptNo, setAttemptNo] = useState(0)
@@ -91,6 +123,19 @@ function TerminalView({ tab, shown, onStatus }: { tab: TerminalTab; shown: boole
       return true
     })
 
+    actions.set(tab.id, {
+      // paste, kabuk destekliyorsa çok satırlı komutu çalıştırmadan bekletir.
+      type: (text) => {
+        term.paste(text)
+        term.focus()
+      },
+      run: (text) => {
+        term.paste(text)
+        ssh.write(id, '\r')
+        term.focus()
+      }
+    })
+
     const offData = ssh.onData(id, (data) => term.write(data))
     const offClose = ssh.onClose(id, () => end(tx('Bağlantı kapandı.')))
     term.onData((data) => ssh.write(id, data))
@@ -112,6 +157,7 @@ function TerminalView({ tab, shown, onStatus }: { tab: TerminalTab; shown: boole
 
     return () => {
       disposed = true
+      actions.delete(tab.id)
       observer.disconnect()
       offData()
       offClose()

@@ -1,11 +1,13 @@
 import { mkdir } from 'node:fs/promises'
 import { BrowserWindow, clipboard, dialog, ipcMain, shell, type IpcMainInvokeEvent } from 'electron'
-import { all, get, run } from './db'
+import { all, get, run, transaction } from './db'
 import * as storage from './storage'
 import * as ssh from './ssh'
 import * as vault from './vault'
 import { registerPlanner } from './planner'
 import { registerTasks } from './tasks'
+import { registerExtras } from './extras'
+import { registerCode } from './code'
 import { registerNotes } from './notes'
 import { registerTime, stopTimer } from './time'
 import * as windows from './windows'
@@ -15,7 +17,7 @@ import * as backups from './backup'
 import { notify, refreshTray } from './background'
 import { getMeta, setMeta } from './db'
 import { getSettings, saveSettings } from './settings'
-import type { Doc, EntryKind, FileEntry, Profile, Project, Server, ServerInput, Settings } from '../shared/types'
+import type { Doc, EntryKind, FileEntry, Profile, Project, Server, ServerInput, Settings, WorkspaceFiles } from '../shared/types'
 import { tx } from './i18n'
 
 type Handler = (event: IpcMainInvokeEvent, ...args: any[]) => unknown
@@ -65,6 +67,14 @@ const fileName = (value: string): string => {
 function assertFolder(projectId: number, folderId: number | null): void {
   if (folderId === null) return
   if (!get('SELECT 1 FROM folders WHERE id = ? AND project_id = ?', folderId, projectId)) throw new Error(tx('Klasör bulunamadı'))
+}
+
+/** Workspace'in kendi (projesiz) dosyalarının tutulduğu gizli proje; yoksa oluşturulur. */
+function rootProject(workspaceId: number): number {
+  const found = get<{ id: number }>('SELECT id FROM projects WHERE workspace_id = ? AND is_root = 1', workspaceId)
+  if (found) return found.id
+  const empty = vault.encrypt('')
+  return run('INSERT INTO projects (workspace_id, name_enc, description_enc, is_root) VALUES (?, ?, ?, 1)', workspaceId, empty, empty)
 }
 
 const window = (event: IpcMainInvokeEvent): BrowserWindow => BrowserWindow.fromWebContents(event.sender)!
@@ -138,7 +148,7 @@ export function registerIpc(): void {
       `SELECT p.id, p.workspace_id AS workspaceId, p.name_enc, p.description_enc,
               (SELECT COUNT(*) FROM documents d WHERE d.project_id = p.id) AS documentCount,
               p.start_date AS startDate, p.target_date AS targetDate
-       FROM projects p WHERE p.workspace_id = ?`,
+       FROM projects p WHERE p.workspace_id = ? AND p.is_root = 0`,
       workspaceId
     )
       .map(({ name_enc, description_enc, ...p }) => ({
@@ -174,6 +184,38 @@ export function registerIpc(): void {
       .map(({ name_enc, ...d }) => ({ ...d, name: vault.decrypt(name_enc) }) as Doc)
       .sort(byName)
   }))
+  // Workspace dosya yöneticisi: projeler, klasörleri, dosyaları ve görev ekleri.
+  handle('files:workspace', (_e, workspaceId: number): WorkspaceFiles => {
+    const rootId = rootProject(workspaceId)
+    const named = <T extends { name_enc: string }>({ name_enc, ...row }: T) => ({ ...row, name: vault.decrypt(name_enc) })
+    return {
+      rootId,
+      projects: all<{ id: number; name_enc: string }>('SELECT id, name_enc FROM projects WHERE workspace_id = ? AND is_root = 0', workspaceId)
+        .map(named)
+        .sort(byName),
+      folders: all<{ id: number; parentId: number | null; projectId: number; name_enc: string }>(
+        `SELECT f.id, f.parent_id AS parentId, f.project_id AS projectId, f.name_enc
+         FROM folders f JOIN projects p ON p.id = f.project_id WHERE p.workspace_id = ?`,
+        workspaceId
+      )
+        .map(named)
+        .sort(byName),
+      files: all<{ id: number; folderId: number | null; projectId: number; name_enc: string; size: number; createdAt: string }>(
+        `SELECT d.id, d.folder_id AS folderId, d.project_id AS projectId, d.name_enc, d.size, d.created_at AS createdAt
+         FROM documents d JOIN projects p ON p.id = d.project_id WHERE p.workspace_id = ?`,
+        workspaceId
+      )
+        .map(named)
+        .sort(byName),
+      attachments: all<{ id: number; name_enc: string; size: number; projectId: number | null; task_enc: string }>(
+        `SELECT f.id, f.name_enc, f.size, t.project_id AS projectId, t.title_enc AS task_enc
+         FROM task_files f JOIN tasks t ON t.id = f.task_id WHERE t.workspace_id = ?`,
+        workspaceId
+      )
+        .map(({ task_enc, ...row }) => ({ ...named(row), task: vault.decrypt(task_enc) }))
+        .sort(byName)
+    }
+  })
   // Proje dokümanları ve görev ekleri birlikte; workspaceId null ise hepsi.
   handle('files:all', (_e, workspaceId: number | null): FileEntry[] => {
     const workspaces = new Map(
@@ -190,10 +232,10 @@ export function registerIpc(): void {
       return path
     }
 
-    const documents = all<{ id: number; folderId: number | null; name_enc: string; size: number; workspaceId: number; owner_enc: string }>(
-      `SELECT d.id, d.folder_id AS folderId, d.name_enc, d.size, p.workspace_id AS workspaceId, p.name_enc AS owner_enc
+    const documents = all<{ id: number; folderId: number | null; name_enc: string; size: number; workspaceId: number; isRoot: number; owner_enc: string }>(
+      `SELECT d.id, d.folder_id AS folderId, d.name_enc, d.size, p.workspace_id AS workspaceId, p.is_root AS isRoot, p.name_enc AS owner_enc
        FROM documents d JOIN projects p ON p.id = d.project_id`
-    ).map((d) => ({ ...d, source: 'project' as const, path: [vault.decrypt(d.owner_enc), ...folderPath(d.folderId)] }))
+    ).map((d) => ({ ...d, source: 'project' as const, path: [...(d.isRoot ? [] : [vault.decrypt(d.owner_enc)]), ...folderPath(d.folderId)] }))
     const attachments = all<{ id: number; name_enc: string; size: number; workspaceId: number; owner_enc: string }>(
       `SELECT f.id, f.name_enc, f.size, t.workspace_id AS workspaceId, t.title_enc AS owner_enc
        FROM task_files f JOIN tasks t ON t.id = f.task_id`
@@ -217,17 +259,28 @@ export function registerIpc(): void {
   handle('files:rename', (_e, kind: EntryKind, id: number, name: string) => {
     run(`UPDATE ${table(kind)} SET name_enc = ? WHERE id = ?`, vault.encrypt(fileName(name)), id)
   })
-  handle('files:move', (_e, kind: EntryKind, id: number, target: number | null) => {
+  // targetProjectId verilirse öğe aynı workspace içinde başka projeye de taşınabilir.
+  handle('files:move', (_e, kind: EntryKind, id: number, target: number | null, targetProjectId?: number) => {
     const item = get<{ projectId: number }>(`SELECT project_id AS projectId FROM ${table(kind)} WHERE id = ?`, id)
     if (!item) throw new Error(tx('Öğe bulunamadı'))
-    assertFolder(item.projectId, target)
-    if (kind === 'file') return void run('UPDATE documents SET folder_id = ? WHERE id = ?', target, id)
+    const projectId = targetProjectId ?? item.projectId
+    if (!get('SELECT 1 FROM projects a JOIN projects b ON a.workspace_id = b.workspace_id WHERE a.id = ? AND b.id = ?', item.projectId, projectId)) {
+      throw new Error(tx('Klasör bulunamadı'))
+    }
+    assertFolder(projectId, target)
+    if (kind === 'file') return void run('UPDATE documents SET folder_id = ?, project_id = ? WHERE id = ?', target, projectId, id)
     // Klasör kendi içine veya alt klasörüne taşınamaz.
     for (let at = target; at !== null; ) {
       if (at === id) throw new Error(tx('Klasör kendi içine taşınamaz'))
       at = get<{ parentId: number | null }>('SELECT parent_id AS parentId FROM folders WHERE id = ?', at)!.parentId
     }
-    run('UPDATE folders SET parent_id = ? WHERE id = ?', target, id)
+    transaction(() => {
+      run('UPDATE folders SET parent_id = ? WHERE id = ?', target, id)
+      // Alt klasörler ve içlerindeki dosyalar da yeni projeye geçer.
+      const tree = 'WITH RECURSIVE tree(id) AS (SELECT ? UNION ALL SELECT f.id FROM folders f JOIN tree ON f.parent_id = tree.id)'
+      run(`${tree} UPDATE folders SET project_id = ? WHERE id IN (SELECT id FROM tree)`, id, projectId)
+      run(`${tree} UPDATE documents SET project_id = ? WHERE folder_id IN (SELECT id FROM tree)`, id, projectId)
+    })
   })
   handle('files:remove', async (_e, kind: EntryKind, id: number) => {
     run(`DELETE FROM ${table(kind)} WHERE id = ?`, id)
@@ -243,6 +296,10 @@ export function registerIpc(): void {
     assertFolder(projectId, folderId)
     for (const path of paths) await storage.addPath(projectId, folderId, path)
   })
+  handle('docs:create', (_e, projectId: number, folderId: number | null, name: string, data: Uint8Array) => {
+    assertFolder(projectId, folderId)
+    return storage.createFile(projectId, folderId, fileName(name), Buffer.from(data))
+  })
   handle('docs:open', (_e, id: number) => storage.openDocument(id))
   handle('docs:export', async (e, id: number) => {
     const result = await dialog.showSaveDialog(window(e), { defaultPath: storage.nameOf(id) })
@@ -255,10 +312,10 @@ export function registerIpc(): void {
   handle('servers:list', (_e, workspaceId: number): Server[] =>
     all<{
       id: number; workspaceId: number; projectId: number | null; name_enc: string; host_enc: string
-      port_enc: string; username_enc: string; password_enc: string; notes_enc: string; fingerprint_enc: string | null
+      port_enc: string; username_enc: string; password_enc: string; notes_enc: string; fingerprint_enc: string | null; key_enc: string | null
     }>(
       `SELECT id, workspace_id AS workspaceId, project_id AS projectId, name_enc, host_enc, port_enc,
-              username_enc, password_enc, notes_enc, fingerprint_enc
+              username_enc, password_enc, notes_enc, fingerprint_enc, key_enc
        FROM servers WHERE workspace_id = ?`,
       workspaceId
     )
@@ -272,7 +329,8 @@ export function registerIpc(): void {
         username: vault.decrypt(s.username_enc),
         notes: vault.decrypt(s.notes_enc),
         hasPassword: vault.decrypt(s.password_enc) !== '',
-        hasHostKey: s.fingerprint_enc !== null
+        hasHostKey: s.fingerprint_enc !== null,
+        hasKey: s.key_enc !== null
       }))
       .sort(byName)
   )
@@ -281,12 +339,26 @@ export function registerIpc(): void {
     const host = required(s.host, 'IP / host')
     const username = required(s.username, tx('Kullanıcı adı'))
     if (!Number.isInteger(s.port) || s.port < 1 || s.port > 65535) throw new Error(tx('Port 1-65535 arasında olmalı'))
+    const useKey = s.auth === 'key'
+    const key = useKey ? s.privateKey.trim() : ''
+    if (key) ssh.assertPrivateKey(key, s.passphrase)
+    else if (useKey && !(s.id && get('SELECT 1 FROM servers WHERE id = ? AND key_enc IS NOT NULL', s.id))) {
+      throw new Error(tx('SSH özel anahtarını ekle'))
+    }
+    const password = useKey ? '' : s.password
     const fields = [name, host, String(s.port), username, s.notes].map(vault.encrypt)
+    const saveAuth = (id: number): void => {
+      if (key) run('UPDATE servers SET key_enc = ?, passphrase_enc = ? WHERE id = ?', vault.encrypt(key + '\n'), vault.encrypt(s.passphrase), id)
+      if (useKey) run('UPDATE servers SET password_enc = ? WHERE id = ?', vault.encrypt(''), id)
+      else run('UPDATE servers SET key_enc = NULL, passphrase_enc = NULL WHERE id = ?', id)
+    }
     if (!s.id) {
-      return run(
+      const id = run(
         'INSERT INTO servers (workspace_id, project_id, name_enc, host_enc, port_enc, username_enc, notes_enc, password_enc) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-        s.workspaceId, s.projectId, ...fields, vault.encrypt(s.password)
+        s.workspaceId, s.projectId, ...fields, vault.encrypt(password)
       )
+      saveAuth(id)
+      return id
     }
     // Adres değişirse kayıtlı sunucu anahtarı geçersizdir.
     const old = get<{ host_enc: string; port_enc: string }>('SELECT host_enc, port_enc FROM servers WHERE id = ?', s.id)
@@ -297,7 +369,8 @@ export function registerIpc(): void {
       'UPDATE servers SET project_id = ?, name_enc = ?, host_enc = ?, port_enc = ?, username_enc = ?, notes_enc = ? WHERE id = ?',
       s.projectId, ...fields, s.id
     )
-    if (s.password) run('UPDATE servers SET password_enc = ? WHERE id = ?', vault.encrypt(s.password), s.id)
+    if (password) run('UPDATE servers SET password_enc = ? WHERE id = ?', vault.encrypt(password), s.id)
+    saveAuth(s.id)
     return s.id
   })
   handle('servers:remove', (_e, id: number) => {
@@ -324,6 +397,8 @@ export function registerIpc(): void {
   ipcMain.on('ssh:disconnect', (_e, id: string) => ssh.disconnect(id))
 
   registerTasks(handle)
+  registerExtras(handle)
+  registerCode(handle)
 
   handle('profile:get', (): Profile => {
     const stored = getMeta('profile')

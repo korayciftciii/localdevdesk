@@ -22,6 +22,7 @@ const api: Api = {
   files: {
     list: call('files:list'),
     all: call('files:all'),
+    workspace: call('files:workspace'),
     createFolder: call('files:createFolder'),
     rename: call('files:rename'),
     move: call('files:move'),
@@ -32,7 +33,12 @@ const api: Api = {
     addPaths: (projectId, folderId, files) =>
       ipcRenderer.invoke('docs:addPaths', projectId, folderId, files.map((f) => webUtils.getPathForFile(f)).filter(Boolean)),
     open: call('docs:open'),
-    export: call('docs:export')
+    export: call('docs:export'),
+    create: call('docs:create')
+  },
+  code: {
+    root: call('code:root'), pickRoot: call('code:pickRoot'), list: call('code:list'), read: call('code:read'),
+    save: call('code:save'), create: call('code:create'), reveal: call('code:reveal')
   },
   notes: { list: call('notes:list'), get: call('notes:get'), create: call('notes:create'), update: call('notes:update'), remove: call('notes:remove'), addImage: call('notes:addImage') },
   time: { list: call('time:list'), running: call('time:running'), start: call('time:start'), stop: call('time:stop'), save: call('time:save'), remove: call('time:remove') },
@@ -87,6 +93,10 @@ const api: Api = {
   subscriptions: { list: call('subscriptions:list'), save: call('subscriptions:save'), renew: call('subscriptions:renew'), remove: call('subscriptions:remove') },
   links: { list: call('links:list'), save: call('links:save'), remove: call('links:remove'), preview: call('links:preview'), open: call('links:open') },
   ui: { language: call('ui:language') },
+  commands: { list: call('commands:list'), save: call('commands:save'), remove: call('commands:remove') },
+  search: call('search:all'),
+  preview: call('preview:read'),
+  saveDocument: call('preview:save'),
   clipboard: { read: call('clipboard:read'), write: call('clipboard:write') }
 }
 

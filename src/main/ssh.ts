@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import type { WebContents } from 'electron'
-import { Client, type ClientChannel } from 'ssh2'
+import { Client, utils, type ClientChannel } from 'ssh2'
 import { get, run } from './db'
 import { decrypt, encrypt } from './vault'
 import { tx } from './i18n'
@@ -9,13 +9,24 @@ import { log } from './log'
 interface Session { client: Client; serverId: number; stream?: ClientChannel }
 const sessions = new Map<string, Session>()
 
-interface Row { host_enc: string; port_enc: string; username_enc: string; password_enc: string; fingerprint_enc: string | null }
+interface Row { host_enc: string; port_enc: string; username_enc: string; password_enc: string; fingerprint_enc: string | null; key_enc: string | null; passphrase_enc: string | null }
+
+/** Kaydetmeden önce: yapıştırılan metin kullanılabilir bir özel anahtar mı? */
+export function assertPrivateKey(key: string, passphrase: string): void {
+  const parsed = utils.parseKey(key, passphrase || undefined)
+  const first = Array.isArray(parsed) ? parsed[0] : parsed
+  if (first instanceof Error || !first.isPrivateKey()) {
+    throw new Error(tx('SSH anahtarı okunamadı. Özel anahtarı ve parolasını kontrol et.'))
+  }
+}
 
 export function connect(sender: WebContents, sessionId: string, serverId: number, cols: number, rows: number): Promise<void> {
-  const server = get<Row>('SELECT host_enc, port_enc, username_enc, password_enc, fingerprint_enc FROM servers WHERE id = ?', serverId)
+  const server = get<Row>('SELECT host_enc, port_enc, username_enc, password_enc, fingerprint_enc, key_enc, passphrase_enc FROM servers WHERE id = ?', serverId)
   if (!server) throw new Error(tx('Sunucu bulunamadı'))
   const password = decrypt(server.password_enc)
   const fingerprint = server.fingerprint_enc && decrypt(server.fingerprint_enc)
+  const privateKey = server.key_enc ? decrypt(server.key_enc) : undefined
+  const passphrase = (server.passphrase_enc && decrypt(server.passphrase_enc)) || undefined
   const client = new Client()
   const session: Session = { client, serverId }
   sessions.set(sessionId, session)
@@ -72,8 +83,10 @@ export function connect(sender: WebContents, sessionId: string, serverId: number
         host: decrypt(server.host_enc),
         port: Number(decrypt(server.port_enc)),
         username: decrypt(server.username_enc),
-        password,
-        tryKeyboard: true,
+        password: password || undefined,
+        privateKey,
+        passphrase,
+        tryKeyboard: password !== '',
         readyTimeout: 20000,
         keepaliveInterval: 30000,
         hostVerifier: (hostKey: Buffer) => {

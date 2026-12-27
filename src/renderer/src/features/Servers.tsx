@@ -8,7 +8,7 @@ import { Field, Input, Textarea } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
 import { Empty, PageHeader } from '@/components/page'
 import { useList } from '@/lib/hooks'
-import { attempt } from '@/lib/utils'
+import { attempt, cn } from '@/lib/utils'
 import { tx } from '@/lib/i18n'
 
 // Port ayrı bir alan değil: 22 dışındaysa adrese "ip:port" olarak yazılır.
@@ -29,10 +29,10 @@ export function Servers({
 }) {
   const [servers, reload] = useList(() => window.api.servers.list(workspaceId), [workspaceId])
   const [projects] = useList(() => window.api.projects.list(workspaceId), [workspaceId])
-  const [draft, setDraft] = useState<ServerInput | null>(null)
+  const [draft, setDraft] = useState<(ServerInput & { hasKey?: boolean; hasPassword?: boolean }) | null>(null)
   const set = (patch: Partial<ServerInput>) => setDraft((d) => d && { ...d, ...patch })
 
-  const blank: ServerInput = { workspaceId, projectId: null, name: '', host: '', port: 22, username: 'root', password: '', notes: '' }
+  const blank: ServerInput = { workspaceId, projectId: null, name: '', host: '', port: 22, username: 'root', auth: 'password', password: '', privateKey: '', passphrase: '', notes: '' }
 
   return (
     <div className="flex h-full flex-col">
@@ -65,6 +65,7 @@ export function Servers({
                         <Copy />
                       </Button>
                     </div>
+                    {s.hasKey && <p className="text-xs text-muted-foreground">{tx('SSH anahtarı ile giriş')}</p>}
                     {s.projectId && <p className="text-xs text-muted-foreground">{projects.find((p) => p.id === s.projectId)?.name}</p>}
                   </div>
                 </div>
@@ -89,7 +90,7 @@ export function Servers({
                       <KeyRound />
                     </Button>
                   )}
-                  <Button variant="ghost" size="icon" title={tx('Düzenle')} onClick={() => setDraft({ ...s, host: address(s.host, s.port), password: '' })}><Pencil /></Button>
+                  <Button variant="ghost" size="icon" title={tx('Düzenle')} onClick={() => setDraft({ ...s, host: address(s.host, s.port), auth: s.hasKey ? 'key' : 'password', password: '', privateKey: '', passphrase: '' })}><Pencil /></Button>
                   <ConfirmButton
                     title={tx('"{0}" silinsin mi?', s.name)}
                     description={tx('Kayıtlı bağlantı bilgileri silinir.')}
@@ -124,14 +125,52 @@ export function Servers({
             <Field label="IP / Host">
               <Input value={draft.host} onChange={(e) => set({ host: e.target.value })} />
             </Field>
-            <div className="flex gap-3">
-              <Field label={tx('Kullanıcı')} className="flex-1">
-                <Input value={draft.username} onChange={(e) => set({ username: e.target.value })} />
+            <Field label={tx('Kullanıcı')}>
+              <Input value={draft.username} onChange={(e) => set({ username: e.target.value })} />
+            </Field>
+            <Field group label={tx('Giriş yöntemi')}>
+              <div role="radiogroup" aria-label={tx('Giriş yöntemi')} className="flex gap-1 rounded-lg bg-secondary/50 p-1">
+                {([['password', tx('Şifre')], ['key', tx('SSH anahtarı')]] as const).map(([auth, label]) => (
+                  <Button key={auth} size="sm" variant="ghost" role="radio" aria-checked={draft.auth === auth} className={cn('flex-1', draft.auth === auth && 'bg-background')} onClick={() => set({ auth })}>
+                    {label}
+                  </Button>
+                ))}
+              </div>
+              {draft.auth === 'key' && draft.hasPassword && <p className="text-xs text-amber-500">{tx('Kaydedince kayıtlı şifre silinir.')}</p>}
+              {draft.auth === 'password' && draft.hasKey && <p className="text-xs text-amber-500">{tx('Kaydedince kayıtlı SSH anahtarı silinir.')}</p>}
+            </Field>
+            {draft.auth === 'password' ? (
+              <Field label={tx('Şifre')}>
+                <Input type="password" value={draft.password} placeholder={draft.hasPassword ? tx('Değişmeyecekse boş bırak') : ''} onChange={(e) => set({ password: e.target.value })} />
               </Field>
-              <Field label={tx('Şifre')} className="flex-1">
-                <Input type="password" value={draft.password} placeholder={draft.id ? tx('Değişmeyecekse boş bırak') : ''} onChange={(e) => set({ password: e.target.value })} />
-              </Field>
-            </div>
+            ) : (
+              <>
+                <Field group label={tx('SSH özel anahtarı')}>
+                  <Textarea
+                    aria-label={tx('SSH özel anahtarı')}
+                    className="font-mono text-xs"
+                    spellCheck={false}
+                    value={draft.privateKey}
+                    placeholder={draft.hasKey ? tx('Değişmeyecekse boş bırak') : '-----BEGIN OPENSSH PRIVATE KEY-----'}
+                    onChange={(e) => set({ privateKey: e.target.value })}
+                  />
+                  <input
+                    type="file"
+                    aria-label={tx('Anahtar dosyası seç')}
+                    className="text-xs text-muted-foreground file:mr-2 file:rounded-md file:border file:bg-transparent file:px-3 file:py-1 file:text-foreground"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0]
+                      if (file) void attempt(async () => set({ privateKey: await file.text() }))
+                    }}
+                  />
+                </Field>
+                {draft.privateKey && (
+                  <Field label={tx('Anahtar parolası (varsa)')}>
+                    <Input type="password" value={draft.passphrase} onChange={(e) => set({ passphrase: e.target.value })} />
+                  </Field>
+                )}
+              </>
+            )}
             <Field label={tx('Proje')}>
               <Select
                 value={String(draft.projectId ?? 0)}

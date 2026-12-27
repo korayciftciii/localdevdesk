@@ -8,6 +8,30 @@ export interface Doc { id: number; folderId: number | null; name: string; size: 
 export interface Folder { id: number; parentId: number | null; name: string }
 export type EntryKind = 'folder' | 'file'
 export interface FileEntry { id: number; source: 'project' | 'task'; name: string; size: number; location: string }
+export interface WorkspaceFiles {
+  /** Projesiz workspace dosyalarının tutulduğu gizli proje */
+  rootId: number
+  projects: { id: number; name: string }[]
+  folders: (Folder & { projectId: number })[]
+  files: (Doc & { projectId: number })[]
+  attachments: { id: number; name: string; size: number; projectId: number | null; task: string }[]
+}
+export interface Command { id: number; workspaceId: number; projectId: number | null; title: string; command: string; notes: string }
+export type CommandInput = Omit<Command, 'id'> & { id?: number }
+export interface SearchItem {
+  kind: 'project' | 'task' | 'note' | 'command' | 'file' | 'attachment' | 'server' | 'link'
+  id: number
+  workspaceId: number
+  projectId: number | null
+  title: string
+  detail: string
+  /** Yalnızca aramada eşleşmek için */
+  text: string
+}
+/** data null ise dosya önizleme sınırından büyük */
+export interface PreviewData { name: string; data: Uint8Array | null }
+export interface CodeEntry { name: string; path: string; dir: boolean }
+export interface CodeFile { name: string; data: Uint8Array | null; mtime: number }
 export interface Note {
   id: number
   workspaceId: number
@@ -46,6 +70,7 @@ export interface Server {
   notes: string
   hasPassword: boolean
   hasHostKey: boolean
+  hasKey: boolean
 }
 export interface ServerInput {
   id?: number
@@ -55,8 +80,13 @@ export interface ServerInput {
   host: string
   port: number
   username: string
+  /** Seçilmeyen yöntemin kayıtlı bilgisi silinir. */
+  auth: 'password' | 'key'
   /** Boş bırakılırsa mevcut şifre korunur. */
   password: string
+  /** SSH özel anahtarı; boş bırakılırsa mevcut anahtar korunur. */
+  privateKey: string
+  passphrase: string
   notes: string
 }
 export interface TaskColumn { id: number; name: string; isDone: boolean }
@@ -181,9 +211,10 @@ export interface Api {
   files: {
     list(projectId: number): Promise<{ folders: Folder[]; files: Doc[] }>
     all(workspaceId: number | null): Promise<FileEntry[]>
+    workspace(workspaceId: number): Promise<WorkspaceFiles>
     createFolder(projectId: number, parentId: number | null, name: string): Promise<void>
     rename(kind: EntryKind, id: number, name: string): Promise<void>
-    move(kind: EntryKind, id: number, folderId: number | null): Promise<void>
+    move(kind: EntryKind, id: number, folderId: number | null, projectId?: number): Promise<void>
     remove(kind: EntryKind, id: number): Promise<void>
   }
   docs: {
@@ -191,6 +222,16 @@ export interface Api {
     addPaths(projectId: number, folderId: number | null, files: File[]): Promise<void>
     open(id: number): Promise<void>
     export(id: number): Promise<void>
+    create(projectId: number, folderId: number | null, name: string, data: Uint8Array): Promise<number>
+  }
+  code: {
+    root(projectId: number): Promise<string | null>
+    pickRoot(projectId: number): Promise<string | null>
+    list(projectId: number, path: string): Promise<CodeEntry[]>
+    read(projectId: number, path: string): Promise<CodeFile>
+    save(projectId: number, path: string, data: Uint8Array, mtime: number): Promise<{ backup: string | null; mtime: number }>
+    create(projectId: number, path: string, folder: boolean): Promise<void>
+    reveal(projectId: number, path: string): Promise<void>
   }
   notes: {
     list(workspaceId: number): Promise<Note[]>
@@ -279,6 +320,14 @@ export interface Api {
     open(url: string): Promise<void>
   }
   ui: { language(): Promise<'tr' | 'en'> }
+  commands: {
+    list(workspaceId: number): Promise<Command[]>
+    save(input: CommandInput): Promise<void>
+    remove(id: number): Promise<void>
+  }
+  search(): Promise<SearchItem[]>
+  preview(id: number, attachment: boolean): Promise<PreviewData>
+  saveDocument(id: number, attachment: boolean, data: Uint8Array, fresh: boolean): Promise<string | null>
   time: {
     list(workspaceId: number | null): Promise<TimeEntry[]>
     running(): Promise<TimeEntry | null>

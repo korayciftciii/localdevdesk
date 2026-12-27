@@ -202,6 +202,16 @@ db.exec(`
     type TEXT NOT NULL
   );
 `)
+db.exec(`
+  CREATE TABLE IF NOT EXISTS commands (
+    id INTEGER PRIMARY KEY,
+    workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    project_id INTEGER REFERENCES projects(id) ON DELETE SET NULL,
+    title_enc TEXT NOT NULL,
+    command_enc TEXT NOT NULL,
+    notes_enc TEXT NOT NULL
+  );
+`)
 for (const [table, column, definition] of [
   ['tasks', 'phase_id', 'INTEGER REFERENCES work_packages(id) ON DELETE SET NULL'],
   ['tasks', 'estimate_minutes', 'INTEGER'],
@@ -210,7 +220,12 @@ for (const [table, column, definition] of [
   ['notes', 'format', "TEXT NOT NULL DEFAULT 'text'"],
   ['notes', 'color', "TEXT NOT NULL DEFAULT ''"],
   ['notes', 'sticky', 'INTEGER NOT NULL DEFAULT 0'],
-  ['notes', 'bounds', 'TEXT']
+  ['notes', 'bounds', 'TEXT'],
+  // Projeye bağlı olmayan workspace dosyalarını tutan gizli proje.
+  ['projects', 'is_root', 'INTEGER NOT NULL DEFAULT 0'],
+  ['projects', 'root_enc', 'TEXT'],
+  ['servers', 'key_enc', 'TEXT'],
+  ['servers', 'passphrase_enc', 'TEXT']
 ]) {
   if (!hasColumn(table, column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`)
 }

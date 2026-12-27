@@ -5,6 +5,7 @@ import { attempt } from '@/lib/utils'
 import { setLanguage, useLanguage } from '@/lib/i18n'
 import { LockScreen, SetupScreen } from './features/LockScreen'
 import { Shell } from './features/Shell'
+import { flushDocument } from './lib/docs'
 
 export function App() {
   const [status, setStatus] = useState<VaultStatus>()
@@ -13,10 +14,12 @@ export function App() {
   }, [])
 
   // Kilitlerken önce Shell kaldırılır (bekleyen notlar kaydedilir), sonra kasa kilitlenir.
-  const lock = () => {
-    setStatus({ state: 'locked' })
-    setTimeout(() => void attempt(() => window.api.vault.lock()))
-  }
+  const lock = () =>
+    // Otomatik kilitte açık belgedeki değişiklikler kaybolmasın.
+    void flushDocument().finally(() => {
+      setStatus({ state: 'locked' })
+      setTimeout(() => void attempt(() => window.api.vault.lock()))
+    })
 
   useLanguage()
   useEffect(() => {

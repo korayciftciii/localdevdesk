@@ -40,6 +40,12 @@ async function addFile(projectId: number, folderId: number | null, source: strin
   )
 }
 
+/** Uygulama içinde oluşturulan yeni dosya. */
+export async function createFile(projectId: number, folderId: number | null, name: string, data: Buffer): Promise<number> {
+  const hash = await storeBuffer(data)
+  return run('INSERT INTO documents (project_id, folder_id, name_enc, hash, size) VALUES (?, ?, ?, ?, ?)', projectId, folderId, encrypt(name), hash, data.length)
+}
+
 export async function addTaskFile(taskId: number, source: string): Promise<void> {
   if (!(await stat(source)).isFile()) throw new Error(tx('Dosya değil: {0}', basename(source)))
   const { hash, size } = await storeObject(source)

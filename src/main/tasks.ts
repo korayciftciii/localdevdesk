@@ -178,7 +178,7 @@ export function registerTasks(handle: Handle): void {
     ).map((r) => ({ kind: 'comment' as const, taskId: r.taskId, workspaceId: r.workspaceId, title: decrypt(r.title_enc), text: decrypt(r.body_enc), at: r.at }))
     return {
       activity: [...completed, ...comments].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 10),
-      counts: { projects: count('projects'), servers: count('servers'), notes: count('notes'), links: count('links') }
+      counts: { projects: count('(SELECT * FROM projects WHERE is_root = 0)'), servers: count('servers'), notes: count('notes'), links: count('links') }
     }
   })
 

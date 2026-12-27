@@ -1,4 +1,4 @@
-export type ShortcutId = 'quickNote' | 'widget' | 'showApp' | 'lock' | 'sidebar'
+export type ShortcutId = 'quickNote' | 'widget' | 'showApp' | 'lock' | 'sidebar' | 'search'
 export type Shortcuts = Record<ShortcutId, string>
 
 /** Boş dize: kısayol kapalı. "global" olanlar uygulama arka plandayken de çalışır. */
@@ -7,6 +7,7 @@ export const SHORTCUTS: { id: ShortcutId; global: boolean; label: string; defaul
   { id: 'widget', global: true, label: 'Widget göster / gizle', default: 'Ctrl+Alt+Shift+W' },
   { id: 'showApp', global: true, label: 'Uygulamayı öne getir', default: '' },
   { id: 'lock', global: true, label: 'Kilitle', default: '' },
+  { id: 'search', global: false, label: 'Her şeyde ara', default: 'Ctrl+K' },
   { id: 'sidebar', global: false, label: 'Menüyü daralt / aç', default: 'Ctrl+B' }
 ]
 

@@ -1,21 +1,27 @@
-import { useState, type DragEvent, type ReactNode } from 'react'
+import { useEffect, useState, type DragEvent, type ReactNode } from 'react'
 import { ContextMenu, DropdownMenu } from 'radix-ui'
 import {
-  ChevronRight, Download, ExternalLink, File, FileArchive, FileImage, FileSpreadsheet, FileText, Folder as FolderIcon,
-  FolderInput, FolderPlus, MoreVertical, Pencil, Trash2, Upload, type LucideIcon
+  ChevronRight, Download, ExternalLink, Eye, File, FilePlus, FileArchive, FileImage, FileSpreadsheet, FileText, Folder as FolderIcon,
+  FolderInput, FolderKanban, FolderPlus, MoreVertical, Paperclip, Pencil, Trash2, Upload, type LucideIcon
 } from 'lucide-react'
-import type { Doc, EntryKind, Folder } from '@shared/types'
+import type { EntryKind, Workspace } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog, FormDialog } from '@/components/ui/dialog'
 import { Field, Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
-import { Empty } from '@/components/page'
+import { Empty, PageHeader } from '@/components/page'
 import { attempt, cn, formatDate, formatSize } from '@/lib/utils'
 import { useList } from '@/lib/hooks'
 import { tx } from '@/lib/i18n'
+import { openDocument, useDocument } from '@/lib/docs'
+import { emptyFile, FILE_TYPES, withExtension, type FileType } from '@/lib/newfile'
 
 const DRAG = 'application/x-entry'
-type Entry = { kind: EntryKind; id: number; name: string; parentId: number | null }
+type Entry = { kind: EntryKind; id: number; name: string; parentId: number | null; virtual?: boolean; attachment?: boolean }
+/** Gerçek klasörlerin kimliği pozitif; proje ve görev eki klasörleri yalnızca arayüzde var, kimlikleri negatif. */
+type FolderNode = { id: number; parentId: number | null; projectId: number; name: string; virtual?: 'project' | 'attachments' }
+type FileNode = { id: number; folderId: number | null; name: string; size: number; createdAt?: string; attachment?: boolean; task?: string }
+type Tree = { rootId: number; folders: FolderNode[]; files: FileNode[] }
 type Action = { type: 'rename' | 'move' | 'remove'; entry: Entry }
 
 const TYPES: [RegExp, LucideIcon, string][] = [
@@ -31,12 +37,45 @@ export const fileType = (name: string): [LucideIcon, string] => {
   return match ? [match[1], match[2]] : [File, 'text-muted-foreground']
 }
 
-export function Files({ projectId }: { projectId: number }) {
+async function loadProject(projectId: number): Promise<Tree> {
+  const { folders, files } = await window.api.files.list(projectId)
+  return { rootId: projectId, folders: folders.map((f) => ({ ...f, projectId })), files }
+}
+
+/** Workspace kökü: projeler birer klasör, projesiz dosyalar doğrudan kökte. */
+async function loadWorkspace(workspaceId: number): Promise<Tree> {
+  const { rootId, projects, folders, files, attachments } = await window.api.files.workspace(workspaceId)
+  const top = (projectId: number) => (projectId === rootId ? null : -projectId)
+  const taskFolder = (projectId: number) => -(1_000_000_000 + projectId)
+  return {
+    rootId,
+    folders: [
+      ...projects.map((p) => ({ id: -p.id, parentId: null, projectId: p.id, name: p.name, virtual: 'project' as const })),
+      ...folders.map((f) => ({ ...f, parentId: f.parentId ?? top(f.projectId) })),
+      ...[...new Set(attachments.map((a) => a.projectId ?? 0))].map((id) => ({
+        id: taskFolder(id), parentId: id ? -id : null, projectId: id || rootId, name: tx('Görev ekleri'), virtual: 'attachments' as const
+      }))
+    ],
+    files: [
+      ...files.map((f) => ({ ...f, folderId: f.folderId ?? top(f.projectId) })),
+      ...attachments.map((a) => ({ id: a.id, name: a.name, size: a.size, task: a.task, attachment: true, folderId: taskFolder(a.projectId ?? 0) }))
+    ]
+  }
+}
+
+const openFile = (f: { id: number; attachment?: boolean }) =>
+  void attempt(() => (f.attachment ? window.api.tasks.openFile(f.id) : window.api.docs.open(f.id)))
+const exportFile = (f: { id: number; attachment?: boolean }) =>
+  void attempt(() => (f.attachment ? window.api.tasks.exportFile(f.id) : window.api.docs.export(f.id)))
+
+/** Proje detayında tek projenin, Dosyalar sayfasında tüm workspace'in dosya yöneticisi. */
+export function Files({ projectId, workspace }: { projectId?: number; workspace?: Workspace }) {
   const [data, reload] = useList(
-    async () => [await window.api.files.list(projectId)],
-    [projectId]
+    async () => [workspace ? await loadWorkspace(workspace.id) : await loadProject(projectId!)],
+    [projectId, workspace?.id]
   )
-  const { folders, files } = data[0] ?? { folders: [] as Folder[], files: [] as Doc[] }
+  const { rootId, folders, files } = data[0] ?? { rootId: projectId ?? 0, folders: [] as FolderNode[], files: [] as FileNode[] }
+  const rootLabel = workspace ? tx('Workspace ana dizini') : tx('Dosyalar (ana dizin)')
   const [currentId, setCurrentId] = useState<number | null>(null)
   const [query, setQuery] = useState('')
   const [over, setOver] = useState<string>()
@@ -44,11 +83,17 @@ export function Files({ projectId }: { projectId: number }) {
   const [action, setAction] = useState<Action | null>(null)
   const [name, setName] = useState('')
   const [target, setTarget] = useState('0')
+  const [newFile, setNewFile] = useState<{ name: string; type: FileType } | null>(null)
+  // Belge sayfasından dönünce boyutlar ve orijinal kopyaları görünsün.
+  const { target: openDoc } = useDocument()
+  useEffect(() => {
+    if (!openDoc) void reload()
+  }, [openDoc])
 
   const byId = new Map(folders.map((f) => [f.id, f]))
   const current = currentId !== null && byId.has(currentId) ? currentId : null
-  const pathOf = (id: number | null): Folder[] => {
-    const path: Folder[] = []
+  const pathOf = (id: number | null): FolderNode[] => {
+    const path: FolderNode[] = []
     for (let f = id === null ? undefined : byId.get(id); f; f = f.parentId === null ? undefined : byId.get(f.parentId)) path.unshift(f)
     return path
   }
@@ -58,6 +103,20 @@ export function Files({ projectId }: { projectId: number }) {
   const matches = (value: string) => value.toLocaleLowerCase('tr').includes(needle)
   const shownFolders = folders.filter((f) => (needle ? matches(f.name) : f.parentId === current))
   const shownFiles = files.filter((f) => (needle ? matches(f.name) : f.folderId === current))
+  const locationOf = (id: number | null) => pathOf(id).map((p) => p.name).join(' / ')
+
+  /** Arayüzdeki klasör kimliğini kayıt hedefine çevirir; görev ekleri klasörüne bir şey konamaz. */
+  const destination = (id: number | null): { projectId: number; folderId: number | null } | null => {
+    if (id === null) return { projectId: rootId, folderId: null }
+    const folder = byId.get(id)
+    if (!folder || folder.virtual === 'attachments') return null
+    return { projectId: folder.projectId, folderId: folder.virtual ? null : folder.id }
+  }
+  const writable = destination(current) !== null && data.length > 0
+  const move = (entry: Entry, folderId: number | null) => {
+    const to = destination(folderId)
+    return to ? window.api.files.move(entry.kind, entry.id, to.folderId, to.projectId) : Promise.resolve()
+  }
 
   const run = async (fn: () => Promise<unknown>) => {
     await attempt(fn)
@@ -77,10 +136,11 @@ export function Files({ projectId }: { projectId: number }) {
     if (payload) {
       const entry = JSON.parse(payload) as Entry
       if (entry.parentId === folderId || (entry.kind === 'folder' && entry.id === folderId)) return
-      void run(() => window.api.files.move(entry.kind, entry.id, folderId))
+      void run(() => move(entry, folderId))
     } else {
       const dropped = [...e.dataTransfer.files]
-      if (dropped.length) void run(() => window.api.docs.addPaths(projectId, folderId, dropped))
+      const to = destination(folderId)
+      if (dropped.length && to) void run(() => window.api.docs.addPaths(to.projectId, to.folderId, dropped))
     }
   }
   const dropTarget = (key: string, folderId: number | null) => ({
@@ -104,27 +164,32 @@ export function Files({ projectId }: { projectId: number }) {
     if (entry.kind === 'folder') items.push({ label: tx('Aç'), icon: FolderIcon, run: () => enter(entry.id) })
     else {
       items.push(
-        { label: tx('Aç'), icon: ExternalLink, run: () => void attempt(() => window.api.docs.open(entry.id)) },
-        { label: tx('İndir'), icon: Download, run: () => void attempt(() => window.api.docs.export(entry.id)) }
+        { label: tx('Aç'), icon: Eye, run: () => openDocument(entry) },
+        { label: tx('Başka programda aç'), icon: ExternalLink, run: () => openFile(entry) },
+        { label: tx('İndir'), icon: Download, run: () => exportFile(entry) }
       )
     }
-    items.push(
-      { label: tx('Yeniden adlandır'), icon: Pencil, run: () => start('rename', entry) },
-      { label: tx('Taşı'), icon: FolderInput, run: () => start('move', entry) },
-      { label: tx('Sil'), icon: Trash2, run: () => start('remove', entry) }
-    )
+    // Proje klasörleri Projeler sayfasından yönetilir; görev dosyaları görevine bağlı kalır.
+    if (entry.virtual) return items
+    if (!entry.attachment) {
+      items.push(
+        { label: tx('Yeniden adlandır'), icon: Pencil, run: () => start('rename', entry) },
+        { label: tx('Taşı'), icon: FolderInput, run: () => start('move', entry) }
+      )
+    }
+    items.push({ label: tx('Sil'), icon: Trash2, run: () => start('remove', entry) })
     return items
   }
   const item = (entry: Entry, className: string, onOpen: { onClick?: () => void; onDoubleClick?: () => void }, children: ReactNode) => {
-    const key = `${entry.kind}-${entry.id}`
+    const key = `${entry.attachment ? 'task' : entry.kind}-${entry.id}`
     return (
       <EntryMenu key={key} items={menuItems(entry)}>
         {(more) => (
           <div
             tabIndex={0}
-            draggable
+            draggable={!entry.virtual && !entry.attachment}
             onDragStart={(e) => e.dataTransfer.setData(DRAG, JSON.stringify(entry))}
-            {...(entry.kind === 'folder' ? dropTarget(key, entry.id) : {})}
+            {...(entry.kind === 'folder' && destination(entry.id) ? dropTarget(key, entry.id) : {})}
             {...onOpen}
             onKeyDown={(e) => e.key === 'Enter' && e.target === e.currentTarget && (onOpen.onClick ?? onOpen.onDoubleClick)?.()}
             className={cn('relative cursor-pointer rounded-lg border bg-card outline-none hover:border-primary/60 focus-visible:ring-2 focus-visible:ring-ring', over === key && 'border-primary bg-primary/10', className)}
@@ -139,14 +204,17 @@ export function Files({ projectId }: { projectId: number }) {
 
   // Taşıma hedefleri: klasörün kendisi ve altındakiler hariç.
   const moveTargets = folders
-    .filter((f) => !(action?.entry.kind === 'folder' && pathOf(f.id).some((p) => p.id === action.entry.id)))
-    .map((f) => ({ value: String(f.id), label: pathOf(f.id).map((p) => p.name).join(' / ') }))
+    .filter((f) => f.virtual !== 'attachments' && !(action?.entry.kind === 'folder' && pathOf(f.id).some((p) => p.id === action.entry.id)))
+    .map((f) => ({ value: String(f.id), label: locationOf(f.id) }))
 
   return (
     <div className="flex h-full flex-col" {...dropTarget('root', current)}>
+      {workspace && (
+        <PageHeader title={tx('Dosyalar')} subtitle={tx(tx('{0} dosya · {1}'), files.length, formatSize(files.reduce((sum, f) => sum + f.size, 0)))} />
+      )}
       <div className="flex items-center gap-2 px-6 py-3">
         <nav className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
-          {[{ id: null as number | null, name: tx('Dosyalar') }, ...pathOf(current)].map((f, i) => (
+          {[{ id: null as number | null, name: workspace?.name ?? tx('Dosyalar') }, ...pathOf(current)].map((f, i) => (
             <span key={f.id ?? 0} className="flex items-center gap-1">
               {i > 0 && <ChevronRight className="size-4 text-muted-foreground" />}
               <button
@@ -160,8 +228,12 @@ export function Files({ projectId }: { projectId: number }) {
           ))}
         </nav>
         <Input className="w-52" placeholder={tx('Dosya ara...')} value={query} onChange={(e) => setQuery(e.target.value)} />
-        <Button variant="outline" onClick={() => setCreating('')}><FolderPlus /> {tx('Yeni klasör')}</Button>
-        <Button onClick={() => void run(() => window.api.docs.pick(projectId, current))}><Upload /> {tx('Yükle')}</Button>
+        <Button variant="outline" disabled={!writable} onClick={() => setCreating('')}><FolderPlus /> {tx('Yeni klasör')}</Button>
+        <Button variant="outline" disabled={!writable} onClick={() => setNewFile({ name: '', type: 'md' })}><FilePlus /> {tx('Yeni dosya')}</Button>
+        <Button disabled={!writable} onClick={() => {
+          const to = destination(current)!
+          void run(() => window.api.docs.pick(to.projectId, to.folderId))
+        }}><Upload /> {tx('Yükle')}</Button>
       </div>
 
       <div className={cn('flex-1 overflow-y-auto px-6 pb-6', over === 'root' && 'bg-primary/5')}>
@@ -172,14 +244,15 @@ export function Files({ projectId }: { projectId: number }) {
           <section className="mb-5">
             <h3 className="mb-2 text-xs font-medium text-muted-foreground">{tx('Klasörler')}</h3>
             <div className="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-3">
-              {shownFolders.map((f) =>
-                item({ kind: 'folder', id: f.id, name: f.name, parentId: f.parentId }, 'flex items-center gap-3 py-2 pl-3 pr-1', { onClick: () => enter(f.id) }, (
+              {shownFolders.map((f) => {
+                const Icon = f.virtual === 'project' ? FolderKanban : f.virtual ? Paperclip : FolderIcon
+                return item({ kind: 'folder', id: f.id, name: f.name, parentId: f.parentId, virtual: !!f.virtual }, 'flex min-h-11 items-center gap-3 py-2 pl-3 pr-1', { onClick: () => enter(f.id) }, (
                   <>
-                    <FolderIcon className="size-5 shrink-0 fill-current text-muted-foreground" />
-                    <span className="min-w-0 flex-1 truncate" title={f.name}>{f.name}</span>
+                    <Icon className={cn('size-5 shrink-0', f.virtual === 'project' ? 'text-primary' : f.virtual ? 'text-muted-foreground' : 'fill-current text-muted-foreground')} />
+                    <span className="min-w-0 flex-1 truncate" title={needle ? locationOf(f.id) : f.name}>{f.name}</span>
                   </>
                 ))
-              )}
+              })}
             </div>
           </section>
         )}
@@ -189,14 +262,17 @@ export function Files({ projectId }: { projectId: number }) {
             <div className="grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-3">
               {shownFiles.map((f) => {
                 const [Icon, color] = fileType(f.name)
-                return item({ kind: 'file', id: f.id, name: f.name, parentId: f.folderId }, 'flex flex-col', { onDoubleClick: () => void attempt(() => window.api.docs.open(f.id)) }, (
+                return item({ kind: 'file', id: f.id, name: f.name, parentId: f.folderId, attachment: f.attachment }, 'flex flex-col', { onClick: () => openDocument(f) }, (
                   <>
                     <div className="flex h-24 items-center justify-center border-b">
                       <Icon className={cn('size-10', color)} />
                     </div>
                     <div className="py-2 pl-3 pr-9">
                       <p className="truncate" title={f.name}>{f.name}</p>
-                      <p className="truncate text-xs text-muted-foreground" title={formatDate(f.createdAt)}>{formatSize(f.size)}</p>
+                      <p className="truncate text-xs text-muted-foreground" title={f.task ? `${tx('Görev:')} ${f.task}` : f.createdAt && formatDate(f.createdAt)}>
+                        {formatSize(f.size)}
+                        {needle ? ` · ${locationOf(f.folderId) || rootLabel}` : f.task && ` · ${f.task}`}
+                      </p>
                     </div>
                   </>
                 ))
@@ -207,11 +283,37 @@ export function Files({ projectId }: { projectId: number }) {
       </div>
 
       <FormDialog
+        open={newFile !== null}
+        onClose={() => setNewFile(null)}
+        title={tx('Yeni dosya')}
+        onSubmit={async () => {
+          const to = destination(current)!
+          const name = withExtension(newFile!.name || tx('Başlıksız'), newFile!.type)
+          const id = await window.api.docs.create(to.projectId, to.folderId, name, await emptyFile(newFile!.type))
+          await reload()
+          openDocument({ id, name, fresh: true })
+        }}
+      >
+        {newFile && (
+          <>
+            <Field label={tx('Dosya adı')}>
+              <Input autoFocus value={newFile.name} onChange={(e) => setNewFile({ ...newFile, name: e.target.value })} />
+            </Field>
+            <Field label={tx('Tür')}>
+              <Select value={newFile.type} onChange={(type) => setNewFile({ ...newFile, type: type as FileType })}
+                options={FILE_TYPES.map((t) => ({ value: t, label: { md: 'Markdown (.md)', txt: tx('Metin (.txt)'), docx: 'Word (.docx)', xlsx: 'Excel (.xlsx)' }[t] }))} />
+            </Field>
+          </>
+        )}
+      </FormDialog>
+
+      <FormDialog
         open={creating !== null}
         onClose={() => setCreating(null)}
         title={tx('Yeni klasör')}
         onSubmit={async () => {
-          await window.api.files.createFolder(projectId, current, creating!)
+          const to = destination(current)!
+          await window.api.files.createFolder(to.projectId, to.folderId, creating!)
           await reload()
         }}
       >
@@ -227,13 +329,13 @@ export function Files({ projectId }: { projectId: number }) {
         onSubmit={async () => {
           const { type, entry } = action!
           if (type === 'rename') await window.api.files.rename(entry.kind, entry.id, name)
-          else await window.api.files.move(entry.kind, entry.id, Number(target) || null)
+          else await move(entry, Number(target) || null)
           await reload()
         }}
       >
         {action?.type === 'move' ? (
           <Field label={tx('Hedef klasör')}>
-            <Select value={target} onChange={setTarget} options={[{ value: '0', label: tx('Dosyalar (ana dizin)') }, ...moveTargets]} />
+            <Select value={target} onChange={setTarget} options={[{ value: '0', label: rootLabel }, ...moveTargets]} />
           </Field>
         ) : (
           <Field label={tx('Ad')}>
@@ -246,9 +348,11 @@ export function Files({ projectId }: { projectId: number }) {
         open={action?.type === 'remove'}
         onOpenChange={(open) => !open && setAction(null)}
         title={tx('"{0}" silinsin mi?', action?.entry.name)}
-        description={action?.entry.kind === 'folder' ? tx('İçindeki tüm dosya ve klasörler de silinir.') : tx('Dosya kalıcı olarak silinir.')}
+        description={action?.entry.kind === 'folder' ? tx('İçindeki tüm dosya ve klasörler de silinir.') : action?.entry.attachment ? tx('Görev dosyası kalıcı olarak silinir.') : tx('Dosya kalıcı olarak silinir.')}
         onConfirm={async () => {
-          await window.api.files.remove(action!.entry.kind, action!.entry.id)
+          const { kind, id, attachment } = action!.entry
+          if (attachment) await window.api.tasks.removeFile(id)
+          else await window.api.files.remove(kind, id)
           await reload()
         }}
       />

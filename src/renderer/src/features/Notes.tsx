@@ -14,10 +14,10 @@ import { plainText, RichEditor } from './RichEditor'
 import { useAutosave } from './useAutosave'
 
 /** projectId verilirse yalnızca o projenin notları gösterilir. */
-export function Notes({ workspaceId, projectId }: { workspaceId: number; projectId?: number }) {
+export function Notes({ workspaceId, projectId, initialId }: { workspaceId: number; projectId?: number; initialId?: number }) {
   const [all, reload] = useList(() => window.api.notes.list(workspaceId), [workspaceId])
   const [projects] = useList(() => window.api.projects.list(workspaceId), [workspaceId])
-  const [selectedId, setSelectedId] = useState<number>()
+  const [selectedId, setSelectedId] = useState(initialId)
   const [query, setQuery] = useState('')
 
   const needle = query.toLocaleLowerCase('tr')

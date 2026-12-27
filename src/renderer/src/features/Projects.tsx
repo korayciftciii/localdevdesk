@@ -14,9 +14,9 @@ import { tx } from '@/lib/i18n'
 
 type Draft = { id?: number; name: string; description: string; startDate: string | null; targetDate: string | null }
 
-export function Projects({ workspace }: { workspace: Workspace }) {
+export function Projects({ workspace, initialId }: { workspace: Workspace; initialId?: number }) {
   const [projects, reload] = useList(() => window.api.projects.list(workspace.id), [workspace.id])
-  const [openId, setOpenId] = useState<number>()
+  const [openId, setOpenId] = useState(initialId)
   const [draft, setDraft] = useState<Draft | null>(null)
   const open = projects.find((p) => p.id === openId)
   // Açık projeden dönünce ilerleme yeniden hesaplanır.

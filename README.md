@@ -65,7 +65,7 @@ The interface is available in Turkish (default) and English.
 ### Files
 - Folder tree per project with drag and drop, context menu and search.
 - Dropping a folder from your computer uploads it with its sub-folders.
-- A global Files page per workspace.
+- A workspace file manager: every project is a folder, with task attachments inside, plus files that belong to no project. Upload, create folders and move items between projects.
 - Files are stored encrypted. Edits made after **Open** are not written back; upload the new version.
 
 ### Notes
@@ -74,7 +74,13 @@ The interface is available in Turkish (default) and English.
 - Quick note from anywhere with a global shortcut.
 
 ### Servers and terminal
-- Saved SSH servers (password authentication), with in-app terminal tabs.
+- Project commands: keep the shell commands you always forget, per project, and copy them in one click.
+- **Ctrl+K** search across projects, tasks, notes, commands, files, servers and websites.
+- Built-in document page: edit PDFs (forms, text, highlight, drawing, signature images), Word (.docx), Excel (.xlsx) and text files; view images, audio and video. Files are decrypted in memory only and the original is kept on first save.
+- Project code folder: point a project at a directory and browse and edit it with syntax highlighting.
+- Markdown notes with live preview and `[[wiki links]]`; create new Markdown, text, Word and Excel files inside the app.
+- Terminal side panel with the current project's commands and servers.
+- Saved SSH servers (password or private key authentication), with in-app terminal tabs.
 - IP addresses are masked on the cards, with copy buttons.
 - A copied password is cleared from the clipboard after 30 seconds.
 - The server's host key is remembered on first connection; a changed key blocks the connection.

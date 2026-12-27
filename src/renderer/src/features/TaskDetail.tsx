@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { ArrowLeft, Download, ExternalLink, Paperclip, Plus, Trash2, X } from 'lucide-react'
+import { ArrowLeft, Download, ExternalLink, Paperclip, Plus, Trash2, X, Eye } from 'lucide-react'
 import type { Profile, Project, Task, TaskColumn, TaskInput } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { ConfirmButton } from '@/components/ui/dialog'
@@ -14,6 +14,7 @@ import { useList } from '@/lib/hooks'
 import { PRIORITIES, reminderInput, withDue, withTime } from '@/lib/tasks'
 import { attempt, cn, formatDate, formatSize } from '@/lib/utils'
 import { Avatar } from './Profile'
+import { openDocument } from '@/lib/docs'
 import { tx } from '@/lib/i18n'
 
 export function TaskDetail({
@@ -165,7 +166,8 @@ export function TaskDetail({
                 <div key={f.id} className="flex items-center gap-1 rounded-md border py-1 pl-3 pr-1">
                   <span className="min-w-0 flex-1 truncate" title={f.name}>{f.name}</span>
                   <span className="text-xs text-muted-foreground">{formatSize(f.size)}</span>
-                  <Button variant="ghost" size="icon" className="size-7" title={tx('Dosyayı aç')} onClick={() => void attempt(() => window.api.tasks.openFile(f.id))}><ExternalLink /></Button>
+                  <Button variant="ghost" size="icon" className="size-7" title={tx('Aç')} onClick={() => openDocument({ ...f, attachment: true })}><Eye /></Button>
+                  <Button variant="ghost" size="icon" className="size-7" title={tx('Başka programda aç')} onClick={() => void attempt(() => window.api.tasks.openFile(f.id))}><ExternalLink /></Button>
                   <Button variant="ghost" size="icon" className="size-7" title={tx('Dosyayı indir')} onClick={() => void attempt(() => window.api.tasks.exportFile(f.id))}><Download /></Button>
                   <ConfirmButton title={tx('Dosya silinsin mi?')} description={f.name} onConfirm={async () => {
                     await window.api.tasks.removeFile(f.id)
