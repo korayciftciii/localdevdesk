@@ -3,7 +3,7 @@ import type { LucideIcon } from 'lucide-react'
 import { Empty } from '@/components/page'
 import { setSlot } from '@/lib/docs'
 
-/** Açılan belge bu alanın içine yerleşir (kod klasörü ve Markdown sayfası). */
+/** Açılan belge bu alanın içine yerleşir (kod klasörü sayfası). */
 export function DocumentSlot({ icon, text }: { icon: LucideIcon; text: string }) {
   const host = useRef<HTMLDivElement>(null)
   useEffect(() => {

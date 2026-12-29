@@ -1,12 +1,13 @@
 import { useState } from 'react'
-import { Play, Server as ServerIcon, TextCursorInput } from 'lucide-react'
-import type { Server } from '@shared/types'
+import { Play, Plus, Server as ServerIcon, TextCursorInput } from 'lucide-react'
+import type { CommandInput, Server } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { useList } from '@/lib/hooks'
 import { tx } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
+import { CommandDialog } from './Commands'
 import type { TerminalTab } from './Terminals'
 
 export type TerminalActions = { type: (command: string) => void; run: (command: string) => void }
@@ -20,11 +21,12 @@ export function TerminalSide({
   actions: () => TerminalActions | undefined
   onConnect: (server: Server) => void
 }) {
-  const [commands] = useList(() => window.api.commands.list(workspaceId), [workspaceId])
+  const [commands, reload] = useList(() => window.api.commands.list(workspaceId), [workspaceId])
   const [servers] = useList(() => window.api.servers.list(workspaceId), [workspaceId])
   const [projects] = useList(() => window.api.projects.list(workspaceId), [workspaceId])
   const [query, setQuery] = useState('')
   const [all, setAll] = useState(false)
+  const [draft, setDraft] = useState<CommandInput | null>(null)
 
   const projectId = tab?.projectId ?? null
   const projectName = (id: number | null) => projects.find((p) => p.id === id)?.name ?? tx('Projesiz')
@@ -37,10 +39,13 @@ export function TerminalSide({
 
   return (
     <aside className="flex w-72 shrink-0 flex-col border-l">
+      <div className="flex items-center gap-2 px-3 py-2">
+        <h3 className="min-w-0 flex-1 truncate text-xs font-medium text-muted-foreground">{tx('Komutlar')}{tab && ` · ${projectName(projectId)}`}</h3>
+        <Button size="sm" variant="secondary" onClick={() => setDraft({ workspaceId, projectId, title: '', command: '', notes: '' })}><Plus /> {tx('Komut ekle')}</Button>
+      </div>
       {tab && (
         <>
-          <div className="flex flex-col gap-2 border-b p-3">
-            <h3 className="text-xs font-medium text-muted-foreground">{tx('Komutlar')} · {projectName(projectId)}</h3>
+          <div className="flex flex-col gap-2 border-b px-3 pb-3">
             <Input placeholder={tx('Komut ara...')} value={query} onChange={(e) => setQuery(e.target.value)} />
             <label className="flex items-center gap-2 text-xs"><Checkbox checked={all} onCheckedChange={(v) => setAll(v === true)} /> {tx('Tüm projelerin komutları')}</label>
           </div>
@@ -71,6 +76,7 @@ export function TerminalSide({
           </li>
         ))}
       </ul>
+      <CommandDialog draft={draft} onChange={setDraft} projects={projects} onSaved={reload} />
     </aside>
   )
 }

@@ -61,7 +61,7 @@ export function WorkspaceSwitcher({
         open={removing !== undefined}
         onOpenChange={(open) => !open && setRemoving(undefined)}
         title={tx('"{0}" silinsin mi?', removing?.name)}
-        description={tx('İçindeki tüm projeler, dokümanlar, görevler, etkinlikler, abonelikler, siteler, notlar ve sunucular kalıcı olarak silinir.')}
+        description={tx('İçindeki tüm projeler, dokümanlar, görevler, etkinlikler, abonelikler, siteler, notlar, diyagramlar ve sunucular kalıcı olarak silinir.')}
         onConfirm={() => onRemove(removing!)}
       />
     </>

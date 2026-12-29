@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import Markdown from 'react-markdown'
 import gfm from 'remark-gfm'
 import { toast } from 'sonner'
@@ -18,7 +18,7 @@ const wikiLinks = (text: string): string =>
     )
     .join('')
 
-async function openByName(name: string): Promise<void> {
+export async function openByName(name: string): Promise<void> {
   const wanted = [name, `${name}.md`].map((n) => n.toLocaleLowerCase('tr'))
   const found = (await window.api.search()).find((i) => i.kind === 'file' && wanted.includes(i.title.toLocaleLowerCase('tr')))
   if (!found) return void toast.error(tx('"{0}" adlı bir not yok', name))
@@ -27,26 +27,34 @@ async function openByName(name: string): Promise<void> {
 
 type Mode = 'edit' | 'split' | 'read'
 
-export default function MarkdownEditor(props: EditorProps) {
-  const [text, setText] = useState('')
-  const [mode, setMode] = useState<Mode>(() => (localStorage.getItem('markdown') as Mode) || 'split')
+/** Yaz / yan yana / oku düzeni; hem .md dosyaları hem Markdown notlar kullanır. */
+export function MarkdownPane({
+  text, children, compact, onWiki = openByName
+}: {
+  text: string
+  /** Kaynak editörü */
+  children: ReactNode
+  /** Yapışkan not penceresi: dar olduğu için yan yana görünüm yok. */
+  compact?: boolean
+  onWiki?: (name: string) => unknown
+}) {
+  const [mode, setMode] = useState<Mode>(() => (compact ? 'edit' : (localStorage.getItem('markdown') as Mode) || 'split'))
   const choose = (next: Mode) => {
-    localStorage.setItem('markdown', next)
+    if (!compact) localStorage.setItem('markdown', next)
     setMode(next)
   }
+  const modes = ([['edit', tx('Yaz')], ['split', tx('Yan yana')], ['read', tx('Oku')]] as const).filter(([id]) => !compact || id !== 'split')
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex h-full min-h-0 flex-col">
       <div className="flex gap-1 border-b px-4 py-1">
-        {([['edit', tx('Yaz')], ['split', tx('Yan yana')], ['read', tx('Oku')]] as const).map(([id, label]) => (
+        {modes.map(([id, label]) => (
           <Button key={id} size="sm" variant="ghost" aria-pressed={mode === id} className={cn(mode === id && 'bg-accent')} onClick={() => choose(id)}>{label}</Button>
         ))}
       </div>
       <div className="flex min-h-0 flex-1">
         {/* Editör hep monte kalır: görünüm değişince yazılanlar kaybolmasın. */}
-        <div className={cn('min-w-0 flex-1', mode === 'read' && 'hidden', mode === 'split' && 'border-r')}>
-          <TextEditor {...props} onText={setText} />
-        </div>
+        <div className={cn('min-w-0 flex-1', mode === 'read' && 'hidden', mode === 'split' && 'border-r')}>{children}</div>
         {mode !== 'edit' && (
           <article className="markdown min-w-0 flex-1 select-text overflow-y-auto px-6 py-4">
             <Markdown
@@ -57,7 +65,7 @@ export default function MarkdownEditor(props: EditorProps) {
                     href={href}
                     onClick={(e) => {
                       e.preventDefault()
-                      if (href.startsWith('#wiki/')) void attempt(() => openByName(decodeURIComponent(href.slice(6))))
+                      if (href.startsWith('#wiki/')) void attempt(async () => onWiki(decodeURIComponent(href.slice(6))))
                       else if (/^https?:/i.test(href)) void attempt(() => window.api.links.open(href))
                     }}
                   >
@@ -72,5 +80,14 @@ export default function MarkdownEditor(props: EditorProps) {
         )}
       </div>
     </div>
+  )
+}
+
+export default function MarkdownEditor(props: EditorProps) {
+  const [text, setText] = useState('')
+  return (
+    <MarkdownPane text={text}>
+      <TextEditor {...props} onText={setText} />
+    </MarkdownPane>
   )
 }

@@ -122,3 +122,15 @@ button:not(:disabled) { cursor: pointer; }
 .markdown table { border-collapse: collapse; }
 .markdown th, .markdown td { border: 1px solid var(--border); padding: 0.3em 0.7em; }
 .markdown hr { border-color: var(--border); }
+
+/* Diyagram alanı: tema renkleri ve yalnızca gerektiğinde görünen bağlantı noktaları. */
+.diagram .react-flow {
+  --xy-background-color: var(--background);
+  --xy-edge-label-background-color: var(--card);
+  --xy-edge-label-color: var(--foreground);
+}
+.diagram .react-flow__handle { width: 9px; height: 9px; background: var(--primary); opacity: 0; }
+.diagram .react-flow__node:hover .react-flow__handle,
+.diagram .react-flow__node.selected .react-flow__handle,
+.diagram .react-flow__handle.connectingfrom,
+.diagram .react-flow__handle.valid { opacity: 1; }

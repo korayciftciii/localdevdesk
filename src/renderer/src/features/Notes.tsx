@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
-import { AppWindow, Copy, NotebookPen, Pin, PinOff, Plus, Trash2 } from 'lucide-react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { DropdownMenu } from 'radix-ui'
+import { AppWindow, Copy, NotebookPen, NotebookText, Pin, PinOff, Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import type { Note, NotePatch, Project } from '@shared/types'
 import { Button } from '@/components/ui/button'
@@ -12,6 +13,10 @@ import { tx } from '@/lib/i18n'
 import { attempt, cn, formatDate } from '@/lib/utils'
 import { plainText, RichEditor } from './RichEditor'
 import { useAutosave } from './useAutosave'
+
+const MarkdownNote = lazy(() => import('./editors/MarkdownNote'))
+// Markdown önizlemesindeki bağlantılar dosyalara da gidebilir.
+const openFile = async (name: string) => (await import('./editors/MarkdownEditor')).openByName(name)
 
 /** projectId verilirse yalnızca o projenin notları gösterilir. */
 export function Notes({ workspaceId, projectId, initialId }: { workspaceId: number; projectId?: number; initialId?: number }) {
@@ -28,9 +33,17 @@ export function Notes({ workspaceId, projectId, initialId }: { workspaceId: numb
   )
   const selected = all.find((n) => n.id === selectedId && (projectId === undefined || n.projectId === projectId))
 
-  const create = async () => {
+  /** [[Ad]] bağlantısı önce notlarda, sonra Markdown dosyalarında aranır. */
+  const openWiki = (name: string) => {
+    const found = all.find((n) => n.title.toLocaleLowerCase('tr') === name.toLocaleLowerCase('tr'))
+    if (!found) return openFile(name)
+    setQuery('')
+    setSelectedId(found.id)
+  }
+
+  const create = async (markdown: boolean) => {
     await attempt(async () => {
-      const id = await window.api.notes.create(workspaceId, projectId ?? null)
+      const id = await window.api.notes.create(workspaceId, projectId ?? null, markdown)
       setQuery('')
       await reload()
       setSelectedId(id)
@@ -48,13 +61,27 @@ export function Notes({ workspaceId, projectId, initialId }: { workspaceId: numb
         <div className="flex w-64 shrink-0 flex-col border-r">
           <div className="flex gap-2 p-3">
             <Input placeholder={tx('Ara...')} value={query} onChange={(e) => setQuery(e.target.value)} />
-            <Button size="icon" className="size-9" title={tx('Yeni not')} onClick={create}><Plus /></Button>
+            <DropdownMenu.Root>
+              <DropdownMenu.Trigger asChild>
+                <Button size="icon" className="size-9 shrink-0" title={tx('Yeni not')} aria-label={tx('Yeni not')}><Plus /></Button>
+              </DropdownMenu.Trigger>
+              <DropdownMenu.Portal>
+                <DropdownMenu.Content align="start" sideOffset={4} className="z-50 min-w-44 rounded-md border bg-popover p-1 shadow-xl">
+                  {([[false, tx('Not'), NotebookPen], [true, 'Markdown', NotebookText]] as const).map(([markdown, label, Icon]) => (
+                    <DropdownMenu.Item key={label} className="flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none data-highlighted:bg-accent" onSelect={() => void create(markdown)}>
+                      <Icon className="size-4 text-muted-foreground" /> {label}
+                    </DropdownMenu.Item>
+                  ))}
+                </DropdownMenu.Content>
+              </DropdownMenu.Portal>
+            </DropdownMenu.Root>
           </div>
           <ul className="flex-1 overflow-y-auto px-2 pb-2">
             {notes.map((n) => (
               <li key={n.id}>
                 <button onClick={() => setSelectedId(n.id)} className={cn('w-full rounded-md px-3 py-2 text-left hover:bg-accent', n.id === selectedId && 'bg-accent')}>
                   <p className="flex items-center gap-1.5 font-medium">
+                    {n.format === 'md' && <NotebookText aria-label="Markdown" className="size-3.5 shrink-0 text-muted-foreground" />}
                     <span className="truncate">{n.title || tx('Başlıksız')}</span>
                     {n.sticky && <Pin aria-label={tx('Masaüstünde')} className="size-3 shrink-0 text-primary" />}
                   </p>
@@ -70,6 +97,7 @@ export function Notes({ workspaceId, projectId, initialId }: { workspaceId: numb
               key={selected.id}
               note={selected}
               projects={projects}
+              onWiki={openWiki}
               onSaved={reload}
               onRemove={async () => {
                 await window.api.notes.remove(selected.id)
@@ -87,8 +115,9 @@ export function Notes({ workspaceId, projectId, initialId }: { workspaceId: numb
 }
 
 function Editor({
-  note, projects, onSaved, onRemove
+  note, projects, onSaved, onRemove, onWiki
 }: {
+  onWiki: (name: string) => unknown
   note: Note
   projects: Project[]
   onSaved: () => Promise<void>
@@ -150,7 +179,13 @@ function Editor({
           <Button variant="ghost" size="icon" className="size-9" title={tx('Sil')}><Trash2 /></Button>
         </ConfirmButton>
       </div>
-      <RichEditor noteId={note.id} note={note} onChange={(body) => update({ body })} />
+      {note.format === 'md' ? (
+        <Suspense fallback={<p className="text-muted-foreground">{tx('Yükleniyor...')}</p>}>
+          <MarkdownNote body={note.body} onChange={(body) => update({ body })} onWiki={onWiki} />
+        </Suspense>
+      ) : (
+        <RichEditor noteId={note.id} note={note} onChange={(body) => update({ body })} />
+      )}
     </div>
   )
 }

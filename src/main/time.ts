@@ -92,10 +92,10 @@ export function registerTime(handle: Handle): void {
   /** Görevler silinmez, iş paketsiz kalır. */
   handle('phases:remove', (_e, id: number) => void run('DELETE FROM work_packages WHERE id = ?', id))
 
-  handle('files:saveText', async (e, name: string, text: string) => {
+  handle('files:saveText', async (e, name: string, content: string | Uint8Array) => {
     const result = await dialog.showSaveDialog(BrowserWindow.fromWebContents(e.sender)!, { defaultPath: name })
     // BOM: Excel Türkçe karakterleri doğru okusun.
-    if (result.filePath) await writeFile(result.filePath, '﻿' + text, 'utf8')
+    if (result.filePath) await writeFile(result.filePath, typeof content === 'string' ? '﻿' + content : content, 'utf8')
     return !!result.filePath
   })
 }

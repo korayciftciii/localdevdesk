@@ -1,5 +1,5 @@
 // Masaüstündeki pencereler: yapışkan not (#sticky/<id>) ve widget (#widget).
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ExternalLink, Lock, Pin, PinOff, Plus, X } from 'lucide-react'
 import type { Note } from '@shared/types'
 import { Button } from '@/components/ui/button'
@@ -11,6 +11,8 @@ import { dueLabel, isOverdue, withTime } from '@/lib/tasks'
 import { attempt, cn } from '@/lib/utils'
 import { plainText, RichEditor } from './RichEditor'
 import { useAutosave } from './useAutosave'
+
+const MarkdownNote = lazy(() => import('./editors/MarkdownNote'))
 
 export const NOTE_COLORS = ['', '#facc15', '#4ade80', '#60a5fa', '#f472b6', '#a78bfa']
 
@@ -76,7 +78,13 @@ function StickyNote({ note, reload }: { note: Note; reload: () => Promise<void> 
       // Kapatmak notu silmez, yalnızca masaüstünden kaldırır.
       onClose={() => void attempt(() => window.api.desktop.unpin(note.id))}
     >
-      <RichEditor compact noteId={note.id} note={note} onChange={(body) => change({ body })} />
+      {note.format === 'md' ? (
+        <Suspense fallback={null}>
+          <MarkdownNote compact body={note.body} onChange={(body) => change({ body })} />
+        </Suspense>
+      ) : (
+        <RichEditor compact noteId={note.id} note={note} onChange={(body) => change({ body })} />
+      )}
       <footer className="flex items-center gap-1.5 border-t px-2 py-1">
         {NOTE_COLORS.map((color) => (
           <button key={color} title={tx('Renk')} aria-label={`${tx('Renk')} ${color || '-'}`}

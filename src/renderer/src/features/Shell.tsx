@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { accelerator } from '@shared/shortcuts'
-import { FolderKanban, KeyRound, Lock, NotebookPen, Plus, Server as ServerIcon, SquareTerminal, LayoutDashboard, CalendarDays, CreditCard, Globe, Files as FilesIcon, Briefcase, ListTodo, PanelLeftClose, PanelLeftOpen, Clock, ScrollText, Search as SearchIcon, SquareChevronRight, NotebookText } from 'lucide-react'
+import { Check, FolderKanban, KeyRound, Lock, NotebookPen, Plus, Server as ServerIcon, SquareTerminal, LayoutDashboard, CalendarDays, CreditCard, Globe, Files as FilesIcon, Briefcase, ListTodo, PanelLeftClose, PanelLeftOpen, Clock, ScrollText, Search as SearchIcon, SquareChevronRight, SlidersHorizontal, Workflow } from 'lucide-react'
 import type { SearchItem, Server, Workspace } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { FormDialog } from '@/components/ui/dialog'
@@ -15,7 +15,8 @@ import { Projects } from './Projects'
 import { Tasks } from './Tasks'
 import { Files } from './Files'
 import { Commands, copyCommand } from './Commands'
-import { Vault } from './Vault'
+import { SidebarEditor } from './SidebarEditor'
+import { Diagrams } from './Diagrams'
 import { DocumentView } from './DocumentView'
 import { leave, openDocument } from '@/lib/docs'
 import { Search } from './Search'
@@ -31,7 +32,7 @@ import { Servers } from './Servers'
 import { Terminals, type TerminalTab } from './Terminals'
 import { tx } from '@/lib/i18n'
 
-type View = 'logs' | 'time' | 'dashboard' | 'calendar' | 'subscriptions' | 'links' | 'files' | 'projects' | 'tasks' | 'notes' | 'servers' | 'commands' | 'markdown' | 'terminal' | 'profile'
+type View = 'logs' | 'time' | 'dashboard' | 'calendar' | 'subscriptions' | 'links' | 'files' | 'projects' | 'tasks' | 'notes' | 'diagrams' | 'servers' | 'commands' | 'terminal' | 'profile'
 const emptyProfile = { name: '', title: '', company: '', email: '', phone: '', about: '', photo: '' }
 const COLORS = ['#34d399', '#60a5fa', '#a78bfa', '#f472b6', '#fbbf24', '#f87171']
 
@@ -46,6 +47,7 @@ export function Shell({ onLock }: { onLock: () => void }) {
   const [jump, setJump] = useState(0)
   const [editing, setEditing] = useState<Partial<Workspace> | null>(null)
   const [changingPassword, setChangingPassword] = useState(false)
+  const [editingNav, setEditingNav] = useState(false)
   const [tabs, setTabs] = useState<TerminalTab[]>([])
   const [activeTab, setActiveTab] = useState('')
 
@@ -137,12 +139,15 @@ export function Shell({ onLock }: { onLock: () => void }) {
     { id: 'subscriptions', label: tx('Abonelikler'), icon: CreditCard },
     { id: 'links', label: tx('Web siteleri'), icon: Globe },
     { id: 'notes', label: tx('Notlar'), icon: NotebookPen },
-    { id: 'markdown', label: 'Markdown', icon: NotebookText },
+    { id: 'diagrams', label: tx('Diyagramlar'), icon: Workflow },
     { id: 'servers', label: tx('Sunucular'), icon: ServerIcon },
     { id: 'commands', label: tx('Komutlar'), icon: SquareChevronRight },
     { id: 'terminal', label: 'Terminal', icon: SquareTerminal, count: tabs.length },
     { id: 'logs', label: tx('Loglar'), icon: ScrollText }
   ]
+  const ordered = sortNav(nav, workspace?.nav.order)
+  // Açık terminali olan sekme gizlenmiş olsa da görünür.
+  const visible = ordered.filter((item) => !workspace?.nav.hidden.includes(item.id) || item.count)
 
   return (
     <div className="flex h-full">
@@ -165,7 +170,11 @@ export function Shell({ onLock }: { onLock: () => void }) {
             <WorkspaceSwitcher
               workspaces={workspaces}
               current={workspace}
-              onSelect={(id) => leave(() => select(id))}
+              onSelect={(id) => leave(() => {
+                select(id)
+                // Yeni workspace'te gizli olan bir sayfada kalınmasın.
+                if (workspaces.find((w) => w.id === id)?.nav.hidden.includes(view)) setView('dashboard')
+              })}
               onCreate={() => setEditing({})}
               onEdit={setEditing}
               onRemove={async (w) => {
@@ -182,7 +191,7 @@ export function Shell({ onLock }: { onLock: () => void }) {
         </Button>
 
         <nav className="flex min-h-0 w-full flex-1 flex-col gap-0.5 overflow-y-auto">
-          {nav.map(({ id, label, icon: Icon, count }) => (
+          {visible.map(({ id, label, icon: Icon, count }) => (
             <Button
               key={id}
               variant="ghost"
@@ -203,6 +212,11 @@ export function Shell({ onLock }: { onLock: () => void }) {
         </nav>
 
         <div className="mt-auto flex w-full flex-col gap-1">
+          {workspace && !collapsed && (
+            <Button variant="ghost" className="justify-start text-muted-foreground" onClick={() => setEditingNav(true)}>
+              <SlidersHorizontal /> {tx('Menüyü düzenle')}
+            </Button>
+          )}
           <RunningTimer collapsed={collapsed} />
           <Button variant="ghost" title={tx('Kilitle')} aria-label={tx('Kilitle')} className={cn(collapsed ? 'px-0' : 'justify-start')} onClick={() => leave(onLock)}>
             <Lock /> {!collapsed && tx('Kilitle')}
@@ -256,8 +270,8 @@ export function Shell({ onLock }: { onLock: () => void }) {
             <Tasks key={`${workspace.id}-${jump}`} workspaceId={workspace.id} initialTaskId={openTask} />
           ) : view === 'notes' ? (
             <Notes key={`${workspace.id}-${jump}`} workspaceId={workspace.id} initialId={openTask} />
-          ) : view === 'markdown' ? (
-            <Vault key={workspace.id} workspaceId={workspace.id} />
+          ) : view === 'diagrams' ? (
+            <Diagrams key={workspace.id} workspaceId={workspace.id} />
           ) : view === 'commands' ? (
             <Commands key={workspace.id} workspaceId={workspace.id} />
           ) : (
@@ -309,13 +323,25 @@ export function Shell({ onLock }: { onLock: () => void }) {
               type="button"
               key={color}
               aria-label={color}
-              className={cn('size-7 rounded-full', (editing?.color ?? COLORS[0]) === color && 'ring-2 ring-white')}
+              aria-pressed={(editing?.color ?? COLORS[0]) === color}
+              className={cn('flex size-7 items-center justify-center rounded-full text-black', (editing?.color ?? COLORS[0]) === color && 'ring-2 ring-foreground ring-offset-2 ring-offset-card')}
               style={{ background: color }}
               onClick={() => setEditing({ ...editing, color })}
-            />
+            >
+              {(editing?.color ?? COLORS[0]) === color && <Check className="size-4" />}
+            </button>
           ))}
         </div>
       </FormDialog>
+
+      {editingNav && workspace && (
+        <SidebarEditor
+          workspace={workspace}
+          items={ordered}
+          onClose={() => setEditingNav(false)}
+          onSaved={reload}
+        />
+      )}
 
       {searching && workspace && (
         <Search
@@ -329,6 +355,12 @@ export function Shell({ onLock }: { onLock: () => void }) {
       <PasswordDialog open={changingPassword} onClose={() => setChangingPassword(false)} />
     </div>
   )
+}
+
+/** Kayıtlı sıraya göre dizer; sonradan eklenen sayfalar sona gelir. */
+function sortNav<T extends { id: string }>(items: T[], order: string[] = []): T[] {
+  const rank = (id: string) => (order.indexOf(id) + 1 || order.length + 1)
+  return [...items].sort((a, b) => rank(a.id) - rank(b.id))
 }
 
 function PasswordDialog({ open, onClose }: { open: boolean; onClose: () => void }) {

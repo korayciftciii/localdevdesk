@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Copy, Pencil, Plus, SquareChevronRight, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
-import type { Command, CommandInput } from '@shared/types'
+import type { Command, CommandInput, Project } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { ConfirmButton, FormDialog } from '@/components/ui/dialog'
 import { Field, Input, Textarea } from '@/components/ui/input'
@@ -23,7 +23,6 @@ export function Commands({ workspaceId, projectId }: { workspaceId: number; proj
   const [projects] = useList(() => window.api.projects.list(workspaceId), [workspaceId])
   const [query, setQuery] = useState('')
   const [draft, setDraft] = useState<CommandInput | null>(null)
-  const set = (patch: Partial<CommandInput>) => setDraft((d) => d && { ...d, ...patch })
   const blank: CommandInput = { workspaceId, projectId: projectId ?? null, title: '', command: '', notes: '' }
 
   const needle = query.trim().toLocaleLowerCase('tr')
@@ -87,36 +86,51 @@ export function Commands({ workspaceId, projectId }: { workspaceId: number; proj
         )}
       </div>
 
-      <FormDialog
-        open={draft !== null}
-        onClose={() => setDraft(null)}
-        title={draft?.id ? tx('Komutu düzenle') : tx('Yeni komut')}
-        onSubmit={async () => {
-          await window.api.commands.save(draft!)
-          await reload()
-        }}
-      >
-        {draft && (
-          <>
-            <Field label={tx('Başlık')}>
-              <Input autoFocus value={draft.title} placeholder={tx('Canlıya deploy')} onChange={(e) => set({ title: e.target.value })} />
-            </Field>
-            <Field label={tx('Komut')}>
-              <Textarea className="min-h-28 font-mono text-xs" spellCheck={false} value={draft.command} onChange={(e) => set({ command: e.target.value })} />
-            </Field>
-            <Field label={tx('Proje')}>
-              <Select
-                value={String(draft.projectId ?? 0)}
-                onChange={(v) => set({ projectId: Number(v) || null })}
-                options={[{ value: '0', label: tx('Projesiz') }, ...projects.map((p) => ({ value: String(p.id), label: p.name }))]}
-              />
-            </Field>
-            <Field label={tx('Açıklama')}>
-              <Textarea value={draft.notes} onChange={(e) => set({ notes: e.target.value })} />
-            </Field>
-          </>
-        )}
-      </FormDialog>
+      <CommandDialog draft={draft} onChange={setDraft} projects={projects} onSaved={reload} />
     </div>
+  )
+}
+
+/** Komut ekleme ve düzenleme penceresi; terminal paneli de kullanır. */
+export function CommandDialog({
+  draft, onChange, projects, onSaved
+}: {
+  draft: CommandInput | null
+  onChange: (draft: CommandInput | null) => void
+  projects: Project[]
+  onSaved: () => Promise<void>
+}) {
+  const set = (patch: Partial<CommandInput>) => draft && onChange({ ...draft, ...patch })
+  return (
+    <FormDialog
+      open={draft !== null}
+      onClose={() => onChange(null)}
+      title={draft?.id ? tx('Komutu düzenle') : tx('Yeni komut')}
+      onSubmit={async () => {
+        await window.api.commands.save(draft!)
+        await onSaved()
+      }}
+    >
+      {draft && (
+        <>
+          <Field label={tx('Başlık')}>
+            <Input autoFocus value={draft.title} placeholder={tx('Canlıya deploy')} onChange={(e) => set({ title: e.target.value })} />
+          </Field>
+          <Field label={tx('Komut')}>
+            <Textarea className="min-h-28 font-mono text-xs" spellCheck={false} value={draft.command} onChange={(e) => set({ command: e.target.value })} />
+          </Field>
+          <Field label={tx('Proje')}>
+            <Select
+              value={String(draft.projectId ?? 0)}
+              onChange={(v) => set({ projectId: Number(v) || null })}
+              options={[{ value: '0', label: tx('Projesiz') }, ...projects.map((p) => ({ value: String(p.id), label: p.name }))]}
+            />
+          </Field>
+          <Field label={tx('Açıklama')}>
+            <Textarea value={draft.notes} onChange={(e) => set({ notes: e.target.value })} />
+          </Field>
+        </>
+      )}
+    </FormDialog>
   )
 }

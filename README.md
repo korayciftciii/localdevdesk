@@ -78,6 +78,7 @@ The interface is available in Turkish (default) and English.
 - **Ctrl+K** search across projects, tasks, notes, commands, files, servers and websites.
 - Built-in document page: edit PDFs (forms, text, highlight, drawing, signature images), Word (.docx), Excel (.xlsx) and text files; view images, audio and video. Files are decrypted in memory only and the original is kept on first save.
 - Project code folder: point a project at a directory and browse and edit it with syntax highlighting.
+- Diagrams: a grid canvas with flowchart, architecture, ER and UML shapes, images, ER/UML connector ends, styling, alignment, grouping, copy/paste and undo/redo, saved encrypted per workspace; export as PNG, SVG or Mermaid code.
 - Markdown notes with live preview and `[[wiki links]]`; create new Markdown, text, Word and Excel files inside the app.
 - Terminal side panel with the current project's commands and servers.
 - Saved SSH servers (password or private key authentication), with in-app terminal tabs.

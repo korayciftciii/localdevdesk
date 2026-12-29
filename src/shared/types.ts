@@ -1,6 +1,8 @@
 import type { ShortcutId, Shortcuts } from './shortcuts'
 /** icon: '' (baş harf), 'icon:<ad>' veya PNG data URL */
-export interface Workspace { id: number; name: string; color: string; icon: string }
+/** Workspace'e özel kenar menüsü: sıra ve gizlenenler. */
+export interface SidebarLayout { order: string[]; hidden: string[] }
+export interface Workspace { id: number; name: string; color: string; icon: string; nav: SidebarLayout }
 export interface Project { id: number; workspaceId: number; name: string; description: string; documentCount: number
   startDate: string | null
   targetDate: string | null }
@@ -32,6 +34,8 @@ export interface SearchItem {
 export interface PreviewData { name: string; data: Uint8Array | null }
 export interface CodeEntry { name: string; path: string; dir: boolean }
 export interface CodeFile { name: string; data: Uint8Array | null; mtime: number }
+export interface DiagramInfo { id: number; title: string; updatedAt: string }
+
 export interface Note {
   id: number
   workspaceId: number
@@ -39,7 +43,7 @@ export interface Note {
   title: string
   /** format 'json' ise editör belgesi, 'text' ise eski düz metin */
   body: string
-  format: 'text' | 'json'
+  format: 'text' | 'json' | 'md'
   color: string
   /** Masaüstüne yapıştırılmış */
   sticky: boolean
@@ -201,6 +205,7 @@ export interface Api {
   workspaces: {
     list(): Promise<Workspace[]>
     save(input: { id?: number; name: string; color: string; icon: string }): Promise<number>
+    setNav(id: number, nav: SidebarLayout): Promise<void>
     remove(id: number): Promise<void>
   }
   projects: {
@@ -233,10 +238,17 @@ export interface Api {
     create(projectId: number, path: string, folder: boolean): Promise<void>
     reveal(projectId: number, path: string): Promise<void>
   }
+  diagrams: {
+    list(workspaceId: number): Promise<DiagramInfo[]>
+    body(id: number): Promise<string>
+    create(workspaceId: number): Promise<number>
+    save(id: number, patch: { title?: string; body?: string }): Promise<void>
+    remove(id: number): Promise<void>
+  }
   notes: {
     list(workspaceId: number): Promise<Note[]>
     get(id: number): Promise<Note | null>
-    create(workspaceId: number, projectId: number | null): Promise<number>
+    create(workspaceId: number, projectId: number | null, markdown?: boolean): Promise<number>
     update(id: number, patch: NotePatch): Promise<void>
     remove(id: number): Promise<void>
     addImage(noteId: number, bytes: Uint8Array, type: string): Promise<string>
@@ -245,6 +257,7 @@ export interface Api {
     list(workspaceId: number): Promise<Server[]>
     save(input: ServerInput): Promise<number>
     remove(id: number): Promise<void>
+    password(id: number): Promise<string>
     copyPassword(id: number): Promise<void>
     forgetHostKey(id: number): Promise<void>
   }
@@ -351,7 +364,7 @@ export interface Api {
     workspace(id: number): Promise<void>
     showMain(): Promise<void>
   }
-  saveText(name: string, text: string): Promise<boolean>
+  saveText(name: string, content: string | Uint8Array): Promise<boolean>
   logs: { list(): Promise<LogEntry[]>; openFolder(): Promise<void>; onEntry(cb: (entry: LogEntry) => void): () => void }
   shortcuts: { failed(): Promise<ShortcutId[]>; suspend(value: boolean): Promise<void> }
   clipboard: {

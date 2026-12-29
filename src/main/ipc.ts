@@ -9,6 +9,7 @@ import { registerTasks } from './tasks'
 import { registerExtras } from './extras'
 import { registerCode } from './code'
 import { registerNotes } from './notes'
+import { registerDiagrams } from './diagrams'
 import { registerTime, stopTimer } from './time'
 import * as windows from './windows'
 import { log, logDir, recent } from './log'
@@ -17,7 +18,7 @@ import * as backups from './backup'
 import { notify, refreshTray } from './background'
 import { getMeta, setMeta } from './db'
 import { getSettings, saveSettings } from './settings'
-import type { Doc, EntryKind, FileEntry, Profile, Project, Server, ServerInput, Settings, WorkspaceFiles } from '../shared/types'
+import type { Doc, EntryKind, FileEntry, Profile, Project, Server, ServerInput, Settings, SidebarLayout, WorkspaceFiles } from '../shared/types'
 import { tx } from './i18n'
 
 type Handler = (event: IpcMainInvokeEvent, ...args: any[]) => unknown
@@ -44,7 +45,7 @@ const handle = (channel: string, fn: Handler): void => {
   })
 }
 const LOGGED = /^(backup:run|backup:restore.*|vault:changePassword|desktop:widget|docs:pick|docs:export|files:saveText|links:preview)$/
-const AUTOSAVE = /^(notes:update|tasks:save|profile:save|desktop:)/
+const AUTOSAVE = /^(notes:update|diagrams:save|tasks:save|profile:save|desktop:)/
 const CHANGES = /:(save|remove|create|update|move|shift|start|stop|add|addPaths|addFiles|removeFile|rename|renew|createFolder|pin|unpin)$/
 
 const required = (value: string, label: string): string => {
@@ -123,8 +124,13 @@ export function registerIpc(): void {
 
   // Adlar şifreli olduğu için sıralama çözüldükten sonra yapılır.
   handle('workspaces:list', () =>
-    all<{ id: number; name_enc: string; color: string; icon_enc: string | null }>('SELECT id, name_enc, color, icon_enc FROM workspaces')
-      .map(({ name_enc, icon_enc, ...w }) => ({ ...w, name: vault.decrypt(name_enc), icon: icon_enc ? vault.decrypt(icon_enc) : '' }))
+    all<{ id: number; name_enc: string; color: string; icon_enc: string | null; nav: string | null }>('SELECT id, name_enc, color, icon_enc, nav FROM workspaces')
+      .map(({ name_enc, icon_enc, nav, ...w }) => ({
+        ...w,
+        name: vault.decrypt(name_enc),
+        icon: icon_enc ? vault.decrypt(icon_enc) : '',
+        nav: nav ? (JSON.parse(nav) as SidebarLayout) : { order: [], hidden: [] }
+      }))
       .sort(byName)
   )
   handle('workspaces:save', (_e, w: { id?: number; name: string; color: string; icon: string }) => {
@@ -135,6 +141,9 @@ export function registerIpc(): void {
     run('UPDATE workspaces SET name_enc = ?, color = ?, icon_enc = ? WHERE id = ?', name, w.color, icon, w.id)
     return w.id
   })
+  handle('workspaces:setNav', (_e, id: number, nav: SidebarLayout) =>
+    void run('UPDATE workspaces SET nav = ? WHERE id = ?', JSON.stringify({ order: nav.order, hidden: nav.hidden }), id)
+  )
   handle('workspaces:remove', async (_e, id: number) => {
     const ids = new Set(all<{ id: number }>('SELECT id FROM servers WHERE workspace_id = ?', id).map((s) => s.id))
     ssh.disconnectWhere((serverId) => ids.has(serverId))
@@ -306,6 +315,7 @@ export function registerIpc(): void {
     if (result.filePath) await storage.exportTo(id, result.filePath)
   })
   registerNotes(handle)
+  registerDiagrams(handle)
   registerTime(handle)
 
   // Şifreler renderer'a hiç gönderilmez; yalnızca panoya kopyalanır veya SSH için kullanılır.
@@ -376,6 +386,12 @@ export function registerIpc(): void {
   handle('servers:remove', (_e, id: number) => {
     ssh.disconnectWhere((serverId) => serverId === id)
     run('DELETE FROM servers WHERE id = ?', id)
+  })
+  // Yalnızca düzenleme penceresinde göz düğmesine basılınca istenir.
+  handle('servers:password', (_e, id: number) => {
+    const row = get<{ password_enc: string }>('SELECT password_enc FROM servers WHERE id = ?', id)
+    if (!row) throw new Error(tx('Sunucu bulunamadı'))
+    return vault.decrypt(row.password_enc)
   })
   handle('servers:copyPassword', async (_e, id: number) => {
     const row = get<{ password_enc: string }>('SELECT password_enc FROM servers WHERE id = ?', id)

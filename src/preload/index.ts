@@ -17,7 +17,7 @@ const api: Api = {
     lock: call('vault:lock'),
     changePassword: call('vault:changePassword')
   },
-  workspaces: { list: call('workspaces:list'), save: call('workspaces:save'), remove: call('workspaces:remove') },
+  workspaces: { list: call('workspaces:list'), save: call('workspaces:save'), setNav: call('workspaces:setNav'), remove: call('workspaces:remove') },
   projects: { list: call('projects:list'), save: call('projects:save'), remove: call('projects:remove') },
   files: {
     list: call('files:list'),
@@ -41,6 +41,7 @@ const api: Api = {
     save: call('code:save'), create: call('code:create'), reveal: call('code:reveal')
   },
   notes: { list: call('notes:list'), get: call('notes:get'), create: call('notes:create'), update: call('notes:update'), remove: call('notes:remove'), addImage: call('notes:addImage') },
+  diagrams: { list: call('diagrams:list'), body: call('diagrams:body'), create: call('diagrams:create'), save: call('diagrams:save'), remove: call('diagrams:remove') },
   time: { list: call('time:list'), running: call('time:running'), start: call('time:start'), stop: call('time:stop'), save: call('time:save'), remove: call('time:remove') },
   phases: { list: call('phases:list'), save: call('phases:save'), shift: call('phases:shift'), remove: call('phases:remove') },
   desktop: {
@@ -54,6 +55,7 @@ const api: Api = {
     list: call('servers:list'),
     save: call('servers:save'),
     remove: call('servers:remove'),
+    password: call('servers:password'),
     copyPassword: call('servers:copyPassword'),
     forgetHostKey: call('servers:forgetHostKey')
   },

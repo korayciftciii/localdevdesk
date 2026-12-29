@@ -225,10 +225,22 @@ for (const [table, column, definition] of [
   ['projects', 'is_root', 'INTEGER NOT NULL DEFAULT 0'],
   ['projects', 'root_enc', 'TEXT'],
   ['servers', 'key_enc', 'TEXT'],
-  ['servers', 'passphrase_enc', 'TEXT']
+  ['servers', 'passphrase_enc', 'TEXT'],
+  // Kenar menüsü düzeni; yalnızca sayfa kimlikleri, gizli veri değil.
+  ['workspaces', 'nav', 'TEXT']
 ]) {
   if (!hasColumn(table, column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`)
 }
+
+db.exec(`
+  CREATE TABLE IF NOT EXISTS diagrams (
+    id INTEGER PRIMARY KEY,
+    workspace_id INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    title_enc TEXT NOT NULL,
+    body_enc TEXT NOT NULL,
+    updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
+  );
+`)
 
 export const closeDb = (): void => db.close()
 

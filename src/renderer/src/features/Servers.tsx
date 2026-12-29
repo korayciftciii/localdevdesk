@@ -4,7 +4,7 @@ import { toast } from 'sonner'
 import type { Server, ServerInput } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { ConfirmButton, FormDialog } from '@/components/ui/dialog'
-import { Field, Input, Textarea } from '@/components/ui/input'
+import { Field, Input, PasswordInput, Textarea } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
 import { Empty, PageHeader } from '@/components/page'
 import { useList } from '@/lib/hooks'
@@ -140,8 +140,15 @@ export function Servers({
               {draft.auth === 'password' && draft.hasKey && <p className="text-xs text-amber-500">{tx('Kaydedince kayıtlı SSH anahtarı silinir.')}</p>}
             </Field>
             {draft.auth === 'password' ? (
-              <Field label={tx('Şifre')}>
-                <Input type="password" value={draft.password} placeholder={draft.hasPassword ? tx('Değişmeyecekse boş bırak') : ''} onChange={(e) => set({ password: e.target.value })} />
+              <Field group label={tx('Şifre')}>
+                <PasswordInput
+                  aria-label={tx('Şifre')}
+                  value={draft.password}
+                  placeholder={draft.hasPassword ? '••••••••' : ''}
+                  onReveal={draft.hasPassword ? async () => set({ password: await window.api.servers.password(draft.id!) }) : undefined}
+                  onChange={(e) => set({ password: e.target.value })}
+                />
+                {draft.hasPassword && <p className="text-xs text-muted-foreground">{tx('Değiştirmeyeceksen dokunma; kayıtlı şifre korunur.')}</p>}
               </Field>
             ) : (
               <>
@@ -165,8 +172,8 @@ export function Servers({
                   />
                 </Field>
                 {draft.privateKey && (
-                  <Field label={tx('Anahtar parolası (varsa)')}>
-                    <Input type="password" value={draft.passphrase} onChange={(e) => set({ passphrase: e.target.value })} />
+                  <Field group label={tx('Anahtar parolası (varsa)')}>
+                    <PasswordInput aria-label={tx('Anahtar parolası (varsa)')} value={draft.passphrase} onChange={(e) => set({ passphrase: e.target.value })} />
                   </Field>
                 )}
               </>

@@ -12,16 +12,16 @@ const TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp']
 
 interface Row {
   id: number; workspaceId: number; projectId: number | null; title_enc: string; body_enc: string
-  updatedAt: string; format: 'text' | 'json'; color: string; sticky: number
+  updatedAt: string; format: Note['format']; color: string; sticky: number
 }
 const SELECT = `SELECT id, workspace_id AS workspaceId, project_id AS projectId, title_enc, body_enc,
                        updated_at AS updatedAt, format, color, sticky FROM notes`
 const read = ({ title_enc, body_enc, sticky, ...n }: Row): Note => ({ ...n, sticky: sticky === 1, title: decrypt(title_enc), body: decrypt(body_enc) })
 
-export function createNote(workspaceId: number, projectId: number | null): number {
+export function createNote(workspaceId: number, projectId: number | null, format: 'json' | 'md' = 'json'): number {
   return run(
-    "INSERT INTO notes (workspace_id, project_id, title_enc, body_enc, format) VALUES (?, ?, ?, ?, 'json')",
-    workspaceId, projectId, encrypt(''), encrypt('')
+    'INSERT INTO notes (workspace_id, project_id, title_enc, body_enc, format) VALUES (?, ?, ?, ?, ?)',
+    workspaceId, projectId, encrypt(''), encrypt(''), format
   )
 }
 
@@ -54,17 +54,20 @@ export function registerNotes(handle: Handle): void {
     const row = get<Row>(`${SELECT} WHERE id = ?`, id)
     return row ? read(row) : null
   })
-  handle('notes:create', (_e, workspaceId: number, projectId: number | null) => createNote(workspaceId, projectId))
+  handle('notes:create', (_e, workspaceId: number, projectId: number | null, markdown?: boolean) =>
+    createNote(workspaceId, projectId, markdown ? 'md' : 'json')
+  )
   // Yalnızca değişen alanlar yazılır: aynı not iki pencerede açıkken biri diğerini ezmesin.
   handle('notes:update', (_e, id: number, patch: NotePatch) => {
     const set: [string, string | number | null][] = []
     if (patch.title !== undefined) set.push(['title_enc', encrypt(patch.title)])
-    if (patch.body !== undefined) set.push(['body_enc', encrypt(patch.body)], ['format', 'json'])
+    if (patch.body !== undefined) set.push(['body_enc', encrypt(patch.body)])
     if (patch.projectId !== undefined) set.push(['project_id', patch.projectId])
     if (patch.color !== undefined) set.push(['color', patch.color])
     if (!set.length) return
     run(
-      `UPDATE notes SET ${set.map(([c]) => `${c} = ?`).join(', ')}, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id = ?`,
+      // Gövdesi yazılan eski düz metin not editör biçimine geçer; Markdown not öyle kalır.
+      `UPDATE notes SET ${set.map(([c]) => `${c} = ?`).join(', ')}${patch.body === undefined ? '' : ", format = CASE format WHEN 'md' THEN 'md' ELSE 'json' END"}, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id = ?`,
       ...set.map(([, v]) => v), id
     )
   })

@@ -10,7 +10,11 @@ import type { EditorProps } from './types'
 const BOM = [0xef, 0xbb, 0xbf]
 
 /** Kod ve metin editörü; onText, canlı önizleme isteyenler içindir. */
-export default function TextEditor({ name, data, onDirty, register, onText }: EditorProps & { onText?: (text: string) => void }) {
+export default function TextEditor({ name, data, onDirty, register, onText, external }: EditorProps & {
+  onText?: (text: string) => void
+  /** Başka pencerede değişen içerik; burada yazılmıyorsa editöre yansıtılır. */
+  external?: string
+}) {
   // UTF-8 olmayan dosya kaydedilirse Türkçe karakterler bozulur; o yüzden salt okunur açılır.
   const [{ text, readOnly }] = useState(() => {
     try {
@@ -20,6 +24,12 @@ export default function TextEditor({ name, data, onDirty, register, onText }: Ed
     }
   })
   const host = useRef<HTMLDivElement>(null)
+  const editor = useRef<EditorView>(null)
+  useEffect(() => {
+    const view = editor.current
+    if (!view || external === undefined || view.hasFocus || external === view.state.doc.toString()) return
+    view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: external } })
+  }, [external])
 
   useEffect(() => {
     const language = new Compartment()
@@ -41,6 +51,7 @@ export default function TextEditor({ name, data, onDirty, register, onText }: Ed
         })
       ]
     })
+    editor.current = view
     onText?.(text)
     void LanguageDescription.matchFilename(languages, name)?.load().then((support) => view.dispatch({ effects: language.reconfigure(support) }))
 
