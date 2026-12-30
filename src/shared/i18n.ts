@@ -125,7 +125,9 @@ const en: Record<string, string> = {
   'Giriş': 'Sign in', 'Giriş yap': 'Sign in', 'İlk kurulum': 'First-time setup', 'Oluştur': 'Create', 'Yedekten geri yükle': 'Restore from backup',
   'Kullanıcı adı': 'Username', 'Şifre': 'Password', 'Şifre (en az 10 karakter)': 'Password (at least 10 characters)', 'Şifre (tekrar)': 'Password (again)',
   'Şifreler eşleşmiyor.': 'Passwords do not match.',
-  'Verilerin bu bilgilerle şifrelenir. Şifreyi unutursan geri getirilemez.': 'Your data is encrypted with these. A forgotten password cannot be recovered.',
+  'Verilerin bu bilgilerle bu bilgisayarda şifrelenir. Şifreni unutursan veriler geri getirilemez ve şifre sıfırlanamaz.': 'Your data is encrypted with these on this computer. A forgotten password cannot be recovered or reset.',
+  'Hakkında': 'About', 'MIT lisanslı açık kaynak. Verilerin bu bilgisayarda kalır.': 'Open source under the MIT license. Your data stays on this computer.',
+  'Gizlilik politikası': 'Privacy policy', 'Kullanım koşulları': 'Terms of use', 'Kaynak kodu': 'Source code',
   'Şifreyi değiştir': 'Change password', 'Şifre değiştir': 'Change password', 'Mevcut şifre': 'Current password', 'Yeni şifre': 'New password',
   'Yeni şifre (tekrar)': 'New password (again)', 'Yeni şifreler eşleşmiyor': 'New passwords do not match',
   // dosya yöneticisi ve SSH anahtarı

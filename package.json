@@ -1,6 +1,6 @@
 {
   "name": "localdevdesk",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Local-first, encrypted desktop workspace for engineers: projects, tasks, time tracking, notes and SSH terminals",
   "author": {

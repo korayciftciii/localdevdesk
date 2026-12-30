@@ -25,7 +25,7 @@ npm run dist:store
 
 - **Packages:** `.appx` dosyasını yükle.
 - **Properties:** Kategori *Developer tools* ya da *Productivity*. Gizlilik politikası adresi:
-  `https://github.com/korayciftciii/localdevdesk/blob/main/PRIVACY.md`
+  `https://localdevdesk.korayciftci.com/en/privacy/` (site yayında değilse `https://github.com/korayciftciii/localdevdesk/blob/main/PRIVACY.md`)
 - **Age ratings:** anketi doldur.
 - **Store listing:** Türkçe ve İngilizce açıklama, en az 1 (önerilen 4+) ekran görüntüsü (1366x768 veya büyük).
 - **Submission options → runFullTrust gerekçesi:**

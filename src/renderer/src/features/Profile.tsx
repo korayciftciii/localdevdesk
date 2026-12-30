@@ -15,6 +15,8 @@ import { setLanguage } from '@/lib/i18n'
 import { attempt, formatDate, formatSize } from '@/lib/utils'
 import { tx } from '@/lib/i18n'
 
+const SITE = 'https://localdevdesk.korayciftci.com'
+
 export function Avatar({ photo, className = 'size-7' }: { photo?: string; className?: string }) {
   return photo ? (
     <img src={photo} alt={tx('Profil fotoğrafı')} className={`${className} shrink-0 rounded-full object-cover`} />
@@ -224,6 +226,19 @@ function SettingsCards({ onChangePassword }: { onChangePassword: () => void }) {
           />
         </Field>
         <Button variant="outline" className="self-start" onClick={onChangePassword}><KeyRound /> {tx('Şifre değiştir')}</Button>
+      </Card>
+
+      <Card title={tx('Hakkında')}>
+        <p className="text-sm text-muted-foreground">{tx('MIT lisanslı açık kaynak. Verilerin bu bilgisayarda kalır.')}</p>
+        <div className="flex flex-wrap gap-2">
+          {([
+            ['Gizlilik politikası', `${SITE}${settings.language === 'en' ? '/en' : ''}/privacy/`],
+            ['Kullanım koşulları', `${SITE}${settings.language === 'en' ? '/en' : ''}/terms/`],
+            ['Kaynak kodu', 'https://github.com/korayciftciii/localdevdesk']
+          ] as const).map(([label, url]) => (
+            <Button key={label} variant="outline" onClick={() => void attempt(() => window.api.links.open(url))}>{tx(label)}</Button>
+          ))}
+        </div>
       </Card>
 
       <Card title={tx('Bildirimler ve arka plan')}>

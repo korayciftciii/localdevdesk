@@ -61,7 +61,7 @@ export function SetupScreen({ onDone }: { onDone: () => void }) {
         <div>
           <h1 className="text-xl font-semibold">{tx('İlk kurulum')}</h1>
           <p className="mt-1 text-muted-foreground">
-            {tx('Verilerin bu bilgilerle şifrelenir. Şifreyi unutursan geri getirilemez.')}
+            {tx('Verilerin bu bilgilerle bu bilgisayarda şifrelenir. Şifreni unutursan veriler geri getirilemez ve şifre sıfırlanamaz.')}
           </p>
         </div>
         <div className="flex items-center gap-2 rounded-md border p-2">
