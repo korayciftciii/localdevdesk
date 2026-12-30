@@ -67,6 +67,14 @@ const api: Api = {
     onData: (id, cb) => listen(`ssh:data:${id}`, cb),
     onClose: (id, cb) => listen(`ssh:close:${id}`, cb)
   },
+  term: {
+    start: call('term:start'),
+    write: (id, data) => ipcRenderer.send('term:write', id, data),
+    resize: (id, cols, rows) => ipcRenderer.send('term:resize', id, cols, rows),
+    kill: (id) => ipcRenderer.send('term:kill', id),
+    onData: (id, cb) => listen(`term:data:${id}`, cb),
+    onExit: (id, cb) => listen(`term:exit:${id}`, cb)
+  },
   columns: { save: call('columns:save'), shift: call('columns:shift'), remove: call('columns:remove') },
   comments: { list: call('comments:list'), add: call('comments:add'), remove: call('comments:remove') },
   dashboard: { extra: call('dashboard:extra') },
@@ -94,7 +102,8 @@ const api: Api = {
   calendar: { list: call('calendar:list'), save: call('events:save'), remove: call('events:remove') },
   subscriptions: { list: call('subscriptions:list'), save: call('subscriptions:save'), renew: call('subscriptions:renew'), remove: call('subscriptions:remove') },
   links: { list: call('links:list'), save: call('links:save'), remove: call('links:remove'), preview: call('links:preview'), open: call('links:open') },
-  ui: { language: call('ui:language') },
+  ui: { language: call('ui:language'), isStore: call('ui:store') },
+  dataFolder: { get: call('data:folder'), choose: call('data:choose') },
   commands: { list: call('commands:list'), save: call('commands:save'), remove: call('commands:remove') },
   search: call('search:all'),
   preview: call('preview:read'),

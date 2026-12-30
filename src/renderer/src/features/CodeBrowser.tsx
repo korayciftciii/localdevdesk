@@ -8,6 +8,8 @@ import { Empty } from '@/components/page'
 import { openDocument, useDocument } from '@/lib/docs'
 import { tx } from '@/lib/i18n'
 import { attempt, cn } from '@/lib/utils'
+import { terminalsOf } from '@/lib/localTerminals'
+import { CodeTerminal } from './CodeTerminal'
 import { DocumentSlot } from './DocumentSlot'
 
 /** Projenin diskteki klasörü: solda ağaç, sağda editör. */
@@ -35,6 +37,8 @@ export function CodeBrowser({ projectId }: { projectId: number }) {
     void attempt(async () => {
       const next = await window.api.code.pickRoot(projectId)
       if (next === root) return
+      // Eski klasörde açılmış terminaller kapanır.
+      terminalsOf(projectId).forEach((t) => t.close())
       setRoot(next)
       setTree({})
       setSelected('')
@@ -99,7 +103,10 @@ export function CodeBrowser({ projectId }: { projectId: number }) {
         </div>
         <ul aria-label={tx('Proje dosyaları')} className="flex-1 overflow-auto p-1 text-sm">{rows('', 0)}</ul>
       </aside>
-      <DocumentSlot icon={FileCode} text={tx('Soldan bir dosya seç.')} />
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <DocumentSlot icon={FileCode} text={tx('Soldan bir dosya seç.')} />
+        <CodeTerminal key={root} projectId={projectId} />
+      </div>
 
       <FormDialog
         open={creating !== null}

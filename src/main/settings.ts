@@ -28,6 +28,6 @@ export function saveSettings(patch: Partial<Settings>): Settings {
   const next = { ...getSettings(), ...patch }
   setMeta('settings', JSON.stringify(next))
   nativeTheme.themeSource = next.theme
-  if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: next.openAtLogin, args: ['--hidden'] })
+  if (app.isPackaged && !process.windowsStore) app.setLoginItemSettings({ openAtLogin: next.openAtLogin, args: ['--hidden'] })
   return next
 }

@@ -14,7 +14,7 @@ const LIMIT = 20 * 1024 * 1024
 /** Kaydetmeden önce orijinali saklanan biçimler. */
 const BACKED_UP = /\.(docx|xlsx|pdf)$/i
 
-function rootOf(projectId: number): string | null {
+export function rootOf(projectId: number): string | null {
   const row = get<{ root_enc: string | null }>('SELECT root_enc FROM projects WHERE id = ?', projectId)
   return row?.root_enc ? decrypt(row.root_enc) : null
 }

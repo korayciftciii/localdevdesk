@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { registerIpc } from './ipc'
 import { clearTemp, collectGarbage } from './storage'
 import { disconnectWhere } from './ssh'
+import { killWhere } from './terminal'
 import { startBackground } from './background'
 import { setMain, showWindow } from './windows'
 import { serveImages } from './notes'
@@ -76,7 +77,8 @@ function createWindow(): void {
 
 if (!app.requestSingleInstanceLock()) app.quit()
 else {
-  app.setAppUserModelId('io.github.korayciftciii.localdevdesk')
+  // Store paketinde kimliği paket verir; elle atanırsa bildirimler kaybolur.
+  if (!process.windowsStore) app.setAppUserModelId('io.github.korayciftciii.localdevdesk')
   app.on('second-instance', showWindow)
   app.on('before-quit', () => (quitting = true))
   app.whenReady().then(async () => {
@@ -97,6 +99,7 @@ else {
     log('info', 'app', 'Uygulama kapandı')
     stopTimer()
     disconnectWhere()
+    killWhere()
     void clearTemp()
   })
 }

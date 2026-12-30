@@ -261,6 +261,15 @@ export interface Api {
     copyPassword(id: number): Promise<void>
     forgetHostKey(id: number): Promise<void>
   }
+  /** Projenin kod klasöründe yerel terminal */
+  term: {
+    start(sessionId: string, projectId: number, cols: number, rows: number): Promise<void>
+    write(sessionId: string, data: string): void
+    resize(sessionId: string, cols: number, rows: number): void
+    kill(sessionId: string): void
+    onData(sessionId: string, cb: (data: string) => void): () => void
+    onExit(sessionId: string, cb: () => void): () => void
+  }
   ssh: {
     connect(sessionId: string, serverId: number, cols: number, rows: number): Promise<void>
     write(sessionId: string, data: string): void
@@ -332,7 +341,9 @@ export interface Api {
     preview(url: string): Promise<LinkPreview>
     open(url: string): Promise<void>
   }
-  ui: { language(): Promise<'tr' | 'en'> }
+  ui: { language(): Promise<'tr' | 'en'>; isStore(): Promise<boolean> }
+  /** İlk kurulumda veri klasörü; seçilince uygulama yeniden başlar */
+  dataFolder: { get(): Promise<string>; choose(): Promise<void> }
   commands: {
     list(workspaceId: number): Promise<Command[]>
     save(input: CommandInput): Promise<void>

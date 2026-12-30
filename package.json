@@ -1,6 +1,6 @@
 {
   "name": "localdevdesk",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "Local-first, encrypted desktop workspace for engineers: projects, tasks, time tracking, notes and SSH terminals",
   "author": {
@@ -36,7 +36,8 @@
     "typecheck": "tsc --noEmit",
     "licenses": "node scripts/licenses.cjs",
     "postinstall": "node node_modules/electron/install.js",
-    "dist": "node scripts/licenses.cjs && electron-vite build && electron-builder --win"
+    "dist": "node scripts/licenses.cjs && electron-vite build && electron-builder --win --publish never",
+    "dist:store": "node scripts/licenses.cjs && electron-vite build && electron-builder --win appx --publish never"
   },
   "devDependencies": {
     "@codemirror/language-data": "^6.5.2",
@@ -87,17 +88,24 @@
     "vite": "^8.4.6"
   },
   "dependencies": {
+    "node-pty": "^1.1.0",
     "ssh2": "^2.0.0"
   },
   "build": {
     "appId": "io.github.korayciftciii.localdevdesk",
     "productName": "LocalDevDesk",
     "npmRebuild": false,
+    "asarUnpack": [
+      "node_modules/node-pty/**"
+    ],
     "files": [
       "out/**",
       "build/icon.png",
       "package.json",
       "LICENSE",
+      "!node_modules/node-pty/{build,deps,src,third_party,scripts}/**",
+      "!node_modules/node-pty/prebuilds/{darwin-arm64,darwin-x64,win32-arm64}/**",
+      "!**/*.pdb",
       "THIRD-PARTY-NOTICES.txt"
     ],
     "directories": {
@@ -106,6 +114,19 @@
     "win": {
       "target": "nsis",
       "icon": "build/icon.png"
+    },
+    "appx": {
+      "applicationId": "LocalDevDesk",
+      "identityName": "Korayifti.LocalDevDesk",
+      "publisher": "CN=5AA8D7DD-CF5D-43A2-ABCF-46C58374F1B4",
+      "publisherDisplayName": "Koray Çiftçi",
+      "displayName": "LocalDevDesk",
+      "backgroundColor": "#111114",
+      "languages": [
+        "tr-TR",
+        "en-US"
+      ],
+      "artifactName": "LocalDevDesk-${version}.${ext}"
     },
     "nsis": {
       "oneClick": true,

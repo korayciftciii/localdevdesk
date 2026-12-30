@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Empty } from '@/components/page'
 import { attempt, cn, errorMessage } from '@/lib/utils'
 import { tx } from '@/lib/i18n'
+import { clipboardKeys, TERMINAL_OPTIONS } from '@/lib/terminal'
 
 export interface TerminalTab { id: string; serverId: number; title: string; workspaceId: number; projectId: number | null; closed?: boolean }
 
@@ -81,20 +82,14 @@ function TerminalView({ tab, shown, onStatus, actions }: { tab: TerminalTab; sho
   const [keyChanged, setKeyChanged] = useState(false)
 
   useEffect(() => {
-    const term = new Terminal({
-      cursorBlink: true,
-      fontFamily: "'Cascadia Mono', Consolas, monospace",
-      fontSize: 14,
-      scrollback: 5000,
-      theme: { background: '#09090b' }
-    })
+    const term = new Terminal(TERMINAL_OPTIONS)
     const fit = new FitAddon()
     term.loadAddon(fit)
     term.open(host.current!)
     fit.fit()
     view.current = { term, fit }
 
-    const { ssh, clipboard } = window.api
+    const { ssh } = window.api
     const id = `${tab.id}-${attemptNo}`
     let disposed = false
     const end = (message: string) => {
@@ -105,23 +100,7 @@ function TerminalView({ tab, shown, onStatus, actions }: { tab: TerminalTab; sho
       onStatus(tab.id, true)
     }
 
-    // Ctrl+C seçim varsa kopyalar, Ctrl+V / Ctrl+Shift+V yapıştırır.
-    term.attachCustomKeyEventHandler((e) => {
-      if (e.type !== 'keydown' || !e.ctrlKey) return true
-      const key = e.key.toLowerCase()
-      if (key === 'c' && (term.hasSelection() || e.shiftKey)) {
-        e.preventDefault()
-        if (term.hasSelection()) void attempt(() => clipboard.write(term.getSelection()))
-        term.clearSelection()
-        return false
-      }
-      if (key === 'v') {
-        e.preventDefault()
-        void attempt(async () => term.paste(await clipboard.read()))
-        return false
-      }
-      return true
-    })
+    clipboardKeys(term)
 
     actions.set(tab.id, {
       // paste, kabuk destekliyorsa çok satırlı komutu çalıştırmadan bekletir.

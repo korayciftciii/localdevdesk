@@ -1,0 +1,36 @@
+# "v1.2.3" etiketi gönderilince kurulum dosyasını derleyip GitHub Release açar.
+name: release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Etiket ve sürüm aynı mı
+        shell: bash
+        run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+      - run: npm run typecheck
+      - run: npm run dist
+      - run: npx electron-builder --win appx --publish never
+      - name: Store paketi (Partner Center'a elle yüklenir)
+        uses: actions/upload-artifact@v4
+        with:
+          name: store-package
+          path: ~/AppData/Local/localdevdesk-build/*.appx
+      - name: GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" "$LOCALAPPDATA/localdevdesk-build/LocalDevDesk-Setup.exe" --title "LocalDevDesk ${GITHUB_REF_NAME#v}" --generate-notes

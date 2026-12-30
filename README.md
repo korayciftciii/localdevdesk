@@ -142,7 +142,7 @@ This produces `%LOCALAPPDATA%\localdevdesk-build\LocalDevDesk-Setup.exe`. The in
 | `data/objects/` | Encrypted files and images |
 | `data/logs/` | Application log |
 
-The `data` folder is inside the **project directory**, and the installed app uses it too: the path is embedded at build time.
+When you build from source, the `data` folder is inside the **project directory**, and the installed app uses it too: the path is embedded at build time. A release download or the Microsoft Store version has no such folder, so it keeps the same files under the app's folder in `%APPDATA%`. Uninstalling the Store version removes them; keep backups. On first launch you can choose another data folder instead; a folder outside `%APPDATA%` survives uninstalling.
 
 - Updating or uninstalling the app does not touch your data.
 - **If you move or delete the project folder, your data goes with it.** After moving it, build and install again.

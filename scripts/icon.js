@@ -1,6 +1,6 @@
-// Kullanım: npx electron scripts/icon.js  →  build/icon.png
+// Kullanım: npx electron scripts/icon.js  →  build/icon.png ve Store karoları (build/appx)
 const { app, BrowserWindow } = require('electron')
-const { writeFileSync } = require('node:fs')
+const { mkdirSync, writeFileSync } = require('node:fs')
 const { join } = require('node:path')
 
 app.whenReady().then(async () => {
@@ -15,6 +15,24 @@ app.whenReady().then(async () => {
     g.beginPath(); g.moveTo(276, 356); g.lineTo(390, 356); g.stroke()
     return c.toDataURL('image/png')
   })()`)
-  writeFileSync(join(__dirname, '..', 'build', 'icon.png'), Buffer.from(url.split(',')[1], 'base64'))
+  const build = join(__dirname, '..', 'build')
+  writeFileSync(join(build, 'icon.png'), Buffer.from(url.split(',')[1], 'base64'))
+
+  // Store karoları: simge ortalanarak her boyuta çizilir.
+  mkdirSync(join(build, 'appx'), { recursive: true })
+  for (const [name, width, height] of [['StoreLogo', 50, 50], ['Square44x44Logo', 44, 44], ['Square150x150Logo', 150, 150], ['Wide310x150Logo', 310, 150]]) {
+    const tile = await win.webContents.executeJavaScript(`new Promise((done) => {
+      const image = new Image()
+      image.onload = () => {
+        const c = document.createElement('canvas'); c.width = ${width}; c.height = ${height}
+        const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'
+        const size = ${Math.min(width, height)}
+        g.drawImage(image, (${width} - size) / 2, (${height} - size) / 2, size, size)
+        done(c.toDataURL('image/png'))
+      }
+      image.src = '${url}'
+    })`)
+    writeFileSync(join(build, 'appx', `${name}.png`), Buffer.from(tile.split(',')[1], 'base64'))
+  }
   app.quit()
 })

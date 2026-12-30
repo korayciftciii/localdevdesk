@@ -1,8 +1,12 @@
-import { mkdir } from 'node:fs/promises'
-import { BrowserWindow, clipboard, dialog, ipcMain, shell, type IpcMainInvokeEvent } from 'electron'
+import { existsSync } from 'node:fs'
+import { access, constants, mkdir, readdir } from 'node:fs/promises'
+import { dirname, join, sep } from 'node:path'
+import { dataDir, rememberDataDir } from './paths'
+import { app, BrowserWindow, clipboard, dialog, ipcMain, shell, type IpcMainInvokeEvent } from 'electron'
 import { all, get, run, transaction } from './db'
 import * as storage from './storage'
 import * as ssh from './ssh'
+import * as terminal from './terminal'
 import * as vault from './vault'
 import { registerPlanner } from './planner'
 import { registerTasks } from './tasks'
@@ -82,6 +86,26 @@ const window = (event: IpcMainInvokeEvent): BrowserWindow => BrowserWindow.fromW
 
 export function registerIpc(): void {
   ipcMain.handle('ui:language', () => getSettings().language) // giriş ekranı için kilitliyken de okunur
+  ipcMain.handle('ui:store', () => !!process.windowsStore)
+  ipcMain.handle('data:folder', () => dataDir)
+  // Yalnızca henüz kasa yokken: ilk kurulumda verinin nereye yazılacağı seçilir.
+  ipcMain.handle('data:choose', async (e) => {
+    if (getMeta('wrapped')) throw new Error(tx('Kasa zaten var'))
+    const picked = (await dialog.showOpenDialog(window(e), { title: tx('Veri klasörü'), properties: ['openDirectory', 'createDirectory'] })).filePaths[0]
+    if (!picked) return
+    // İçinde başka dosyalar olan bir klasör seçilirse karışmasın diye alt klasör açılır.
+    const own = existsSync(join(picked, 'app.db')) || (await readdir(picked)).length === 0
+    const target = own ? picked : join(picked, 'LocalDevDesk')
+    // Kurulum klasörü güncellemede silinir.
+    if (app.isPackaged && (target + sep).toLowerCase().startsWith((dirname(process.execPath) + sep).toLowerCase())) {
+      throw new Error(tx('Uygulamanın kurulu olduğu klasör seçilemez'))
+    }
+    await mkdir(target, { recursive: true })
+    await access(target, constants.W_OK)
+    rememberDataDir(target)
+    app.relaunch()
+    app.exit(0)
+  })
   ipcMain.handle('vault:status', () => vault.status())
   // Süren bir kilitleme bitmeden giriş yapılırsa, gecikmiş kilit girişin üzerine binmesin.
   let locking: Promise<void> = Promise.resolve()
@@ -106,6 +130,7 @@ export function registerIpc(): void {
     await new Promise((resolve) => setTimeout(resolve, 300))
     stopTimer()
     ssh.disconnectWhere()
+    terminal.killWhere()
     vault.lock()
     await storage.clearTemp()
     log('info', 'vault', 'Kasa kilitlendi')
@@ -147,6 +172,8 @@ export function registerIpc(): void {
   handle('workspaces:remove', async (_e, id: number) => {
     const ids = new Set(all<{ id: number }>('SELECT id FROM servers WHERE workspace_id = ?', id).map((s) => s.id))
     ssh.disconnectWhere((serverId) => ids.has(serverId))
+    const projects = new Set(all<{ id: number }>('SELECT id FROM projects WHERE workspace_id = ?', id).map((p) => p.id))
+    terminal.killWhere((projectId) => projects.has(projectId))
     run('DELETE FROM workspaces WHERE id = ?', id)
     windows.dropMissing()
     await storage.collectGarbage()
@@ -175,6 +202,7 @@ export function registerIpc(): void {
     return p.id
   })
   handle('projects:remove', async (_e, id: number) => {
+    terminal.killWhere((projectId) => projectId === id)
     run('DELETE FROM projects WHERE id = ?', id)
     await storage.collectGarbage()
   })
@@ -411,6 +439,11 @@ export function registerIpc(): void {
   ipcMain.on('ssh:write', (_e, id: string, data: string) => ssh.write(id, data))
   ipcMain.on('ssh:resize', (_e, id: string, cols: number, rows: number) => ssh.resize(id, cols, rows))
   ipcMain.on('ssh:disconnect', (_e, id: string) => ssh.disconnect(id))
+
+  handle('term:start', (e, id: string, projectId: number, cols: number, rows: number) => terminal.start(e.sender, id, projectId, cols, rows))
+  ipcMain.on('term:write', (_e, id: string, data: string) => terminal.write(id, data))
+  ipcMain.on('term:resize', (_e, id: string, cols: number, rows: number) => terminal.resize(id, cols, rows))
+  ipcMain.on('term:kill', (_e, id: string) => terminal.kill(id))
 
   registerTasks(handle)
   registerExtras(handle)

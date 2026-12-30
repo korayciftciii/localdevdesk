@@ -100,8 +100,10 @@ function SettingsCards({ onChangePassword }: { onChangePassword: () => void }) {
   const [history, reload] = useList(() => window.api.backup.history(), [])
   const [drives, setDrives] = useState<Drive[]>()
   const [busy, setBusy] = useState(false)
+  const [isStore, setIsStore] = useState(true)
 
   useEffect(() => {
+    void attempt(async () => setIsStore(await window.api.ui.isStore()))
     void attempt(async () => setSettings(await window.api.settings.get()))
   }, [])
   if (!settings) return null
@@ -232,7 +234,8 @@ function SettingsCards({ onChangePassword }: { onChangePassword: () => void }) {
             options={[{ value: 'ask', label: tx('Her seferinde sor') }, { value: 'tray', label: tx('Arka planda çalışsın') }, { value: 'quit', label: tx('Tamamen kapat') }]}
           />
         </Field>
-        <Check label={tx('Windows açılınca başlat')} checked={settings.openAtLogin} onChange={(v) => save({ openAtLogin: v })} />
+        {/* Store paketinde açılışta başlatma Windows Ayarlar'dan yönetilir. */}
+        {!isStore && <Check label={tx('Windows açılınca başlat')} checked={settings.openAtLogin} onChange={(v) => save({ openAtLogin: v })} />}
         <Button variant="outline" className="self-start" onClick={() => void attempt(() => window.api.settings.testNotification())}>
           {tx('Test bildirimi gönder')}
         </Button>

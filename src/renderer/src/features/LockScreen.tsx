@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { KeyRound } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Field, Input } from '@/components/ui/input'
@@ -41,6 +41,10 @@ export function SetupScreen({ onDone }: { onDone: () => void }) {
   const [busy, setBusy] = useState(false)
   const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }))
   const mismatch = form.repeat !== '' && form.password !== form.repeat
+  const [folder, setFolder] = useState('')
+  useEffect(() => {
+    void attempt(async () => setFolder(await window.api.dataFolder.get()))
+  }, [])
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
@@ -59,6 +63,13 @@ export function SetupScreen({ onDone }: { onDone: () => void }) {
           <p className="mt-1 text-muted-foreground">
             {tx('Verilerin bu bilgilerle şifrelenir. Şifreyi unutursan geri getirilemez.')}
           </p>
+        </div>
+        <div className="flex items-center gap-2 rounded-md border p-2">
+          <div className="min-w-0 flex-1">
+            <p className="text-xs text-muted-foreground">{tx('Veri klasörü')}</p>
+            <p className="break-all text-xs">{folder}</p>
+          </div>
+          <Button type="button" size="sm" variant="secondary" onClick={() => void attempt(() => window.api.dataFolder.choose())}>{tx('Değiştir')}</Button>
         </div>
         <Field label={tx('Kullanıcı adı')}>
           <Input autoFocus value={form.username} onChange={(e) => set({ username: e.target.value })} />
