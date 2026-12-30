@@ -18,6 +18,7 @@ export type ShapeData = {
   fontSize?: number
   bold?: boolean
   italic?: boolean
+  underline?: boolean
   align?: 'left' | 'center' | 'right'
   /** Görsel bileşeni (data URL) */
   src?: string

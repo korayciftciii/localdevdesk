@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type DragEvent } from 'react'
+import { useEffect, useRef, useState, type DragEvent, type MouseEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import { flushSync } from 'react-dom'
 import {
@@ -13,11 +13,13 @@ import { Button } from '@/components/ui/button'
 import { fitImage } from '@/lib/image'
 import { tx } from '@/lib/i18n'
 import { attempt } from '@/lib/utils'
+import { CanvasMenu } from './CanvasMenu'
 import { CARD_ICONS, CATEGORIES, type Spec } from './catalog'
 import { toMermaid, toSvg, type Renderers } from './export'
 import { FormatPanel, type AlignMode } from './FormatPanel'
 import { LINE, linkStyle, markerDefs, markerId, parse, type Link, type LinkData, type Shape, type ShapeData, type ShapeNodeType } from './model'
 import { DRAG, Palette } from './Palette'
+import { Resizable } from './Resizable'
 import { ShapeNode, Snapshot } from './ShapeNode'
 
 const nodeTypes = { shape: ShapeNode }
@@ -308,20 +310,42 @@ function Editor({ name, body, onSave }: Props) {
     })
   const menuItem = 'cursor-pointer rounded-sm px-2 py-1.5 text-sm outline-none data-highlighted:bg-accent'
 
-  const keys = useRef<Record<string, () => void>>({})
-  keys.current = {
-    z: undo, y: redo, d: duplicate, c: copy, a: selectAll,
-    v: () => {
-      if (!clipboard) return
-      paste(clipboard)
-      // Arka arkaya yapıştırılanlar üst üste binmesin.
-      clipboard = { ...clipboard, nodes: clipboard.nodes.map((n) => ({ ...n, position: { x: n.position.x + 20, y: n.position.y + 20 } })) }
-    },
-    x: () => {
-      copy()
-      remove()
-    }
+  const pasteClipboard = () => {
+    if (!clipboard) return
+    paste(clipboard)
+    // Arka arkaya yapıştırılanlar üst üste binmesin.
+    clipboard = { ...clipboard, nodes: clipboard.nodes.map((n) => ({ ...n, position: { x: n.position.x + 20, y: n.position.y + 20 } })) }
   }
+  const cut = () => {
+    copy()
+    remove()
+  }
+
+  // --- sağ tık ---
+  const pointer = useRef({ x: 0, y: 0 })
+  /** Sağ tıklanan öğe seçili değilse yalnızca o seçilir; zaten seçiliyse seçim korunur. */
+  const contextMenu = (event: MouseEvent) => {
+    const target = event.target as Element
+    const hit = target.closest('.react-flow__node, .react-flow__edge, .react-flow__nodesselection, .react-flow__pane')
+    // Yazı alanı, araç çubuğu ve küçük haritada menü açılmaz.
+    if (!hit || target.closest('textarea')) return event.preventDefault()
+    pointer.current = screenToFlowPosition({ x: event.clientX, y: event.clientY })
+    if (hit.matches('.react-flow__nodesselection')) return
+    const id = hit.getAttribute('data-id')
+    if ([...getNodes(), ...getEdges()].some((x) => x.id === id && x.selected)) return
+    setNodes((list) => list.map((n) => ({ ...n, selected: n.id === id })))
+    setEdges((list) => list.map((e) => ({ ...e, selected: e.id === id })))
+  }
+  /** Menüden yapıştırınca kopyalananlar tıklanan noktaya gelir. */
+  const pasteAt = () => {
+    if (!clipboard) return
+    const dx = pointer.current.x - Math.min(...clipboard.nodes.map((n) => n.position.x)) - 20
+    const dy = pointer.current.y - Math.min(...clipboard.nodes.map((n) => n.position.y)) - 20
+    paste({ ...clipboard, nodes: clipboard.nodes.map((n) => ({ ...n, position: { x: n.position.x + dx, y: n.position.y + dy } })) })
+  }
+
+  const keys = useRef<Record<string, () => void>>({})
+  keys.current = { z: undo, y: redo, d: duplicate, c: copy, a: selectAll, v: pasteClipboard, x: cut }
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!e.ctrlKey || (e.target as Element).closest('input, textarea, [role="dialog"]')) return
@@ -350,94 +374,102 @@ function Editor({ name, body, onSave }: Props) {
   return (
     <Snapshot.Provider value={snapshot}>
       <div className="flex min-h-0 flex-1">
-        <Palette onAdd={(spec) => insert(spec, freeSpot(spec))} onImage={addImage} />
-        <div
-          ref={host}
-          className="diagram relative min-w-0 flex-1"
-          onDragOver={(e) => {
-            if (e.dataTransfer.types.includes(DRAG)) e.preventDefault()
-          }}
-          onDrop={drop}
+        <Resizable side="left" storageKey="diagramPaletteWidth" initial={176} min={140}>
+          <Palette onAdd={(spec) => insert(spec, freeSpot(spec))} onImage={addImage} />
+        </Resizable>
+        <CanvasMenu
+          nodes={pickedNodes.length}
+          edges={pickedEdges.length}
+          canPaste={!!clipboard}
+          actions={{ cut, copy, paste: pasteAt, duplicate, front: () => layer(true), back: () => layer(false), group, selectAll, remove }}
         >
-          <svg aria-hidden className="absolute size-0"><defs dangerouslySetInnerHTML={{ __html: markerDefs(colors, 'var(--background)') }} /></svg>
-          <ReactFlow
-            nodes={nodes}
-            edges={drawn}
-            nodeTypes={nodeTypes}
-            onNodesChange={onNodesChange}
-            onEdgesChange={onEdgesChange}
-            onConnect={(connection) => {
-              snapshot()
-              setEdges((list) => addEdge({ ...connection, id: crypto.randomUUID(), data: {} }, list))
+          <div
+            ref={host}
+            onContextMenu={contextMenu}
+            className="diagram relative min-w-0 flex-1"
+            onDragOver={(e) => {
+              if (e.dataTransfer.types.includes(DRAG)) e.preventDefault()
             }}
-            onReconnect={(old, connection) => {
-              snapshot()
-              // Ekrana özel çizim alanları kayda geçmez; yalnızca uçlar değişir.
-              setEdges((list) => reconnectEdge(old, connection, list))
-            }}
-            onNodeDragStart={(_e, node, dragged) => dragStart(node, dragged)}
-            onNodeDrag={(_e, node) => drag(node)}
-            onSelectionDragStart={snapshot}
-            onBeforeDelete={async () => {
-              snapshot()
-              return true
-            }}
-            deleteKeyCode={['Delete', 'Backspace']}
-            connectionMode={ConnectionMode.Loose}
-            connectionRadius={30}
-            elevateNodesOnSelect={false}
-            zoomOnDoubleClick={false}
-            snapToGrid
-            snapGrid={[10, 10]}
-            minZoom={0.2}
-            fitView
-            fitViewOptions={{ maxZoom: 1 }}
+            onDrop={drop}
           >
-            <Background variant={BackgroundVariant.Lines} gap={20} color="var(--border)" />
-            <Controls showInteractive={false} />
-            <MiniMap pannable zoomable />
-          </ReactFlow>
+            <svg aria-hidden className="absolute size-0"><defs dangerouslySetInnerHTML={{ __html: markerDefs(colors, 'var(--background)') }} /></svg>
+            <ReactFlow
+              nodes={nodes}
+              edges={drawn}
+              nodeTypes={nodeTypes}
+              onNodesChange={onNodesChange}
+              onEdgesChange={onEdgesChange}
+              onConnect={(connection) => {
+                snapshot()
+                setEdges((list) => addEdge({ ...connection, id: crypto.randomUUID(), data: {} }, list))
+              }}
+              onReconnect={(old, connection) => {
+                snapshot()
+                // Ekrana özel çizim alanları kayda geçmez; yalnızca uçlar değişir.
+                setEdges((list) => reconnectEdge(old, connection, list))
+              }}
+              onNodeDragStart={(_e, node, dragged) => dragStart(node, dragged)}
+              onNodeDrag={(_e, node) => drag(node)}
+              onSelectionDragStart={snapshot}
+              onBeforeDelete={async () => {
+                snapshot()
+                return true
+              }}
+              deleteKeyCode={['Delete', 'Backspace']}
+              connectionMode={ConnectionMode.Loose}
+              connectionRadius={30}
+              elevateNodesOnSelect={false}
+              zoomOnDoubleClick={false}
+              snapToGrid
+              snapGrid={[10, 10]}
+              minZoom={0.2}
+              fitView
+              fitViewOptions={{ maxZoom: 1 }}
+            >
+              <Background variant={BackgroundVariant.Lines} gap={20} color="var(--border)" />
+              <Controls showInteractive={false} />
+              <MiniMap pannable zoomable />
+            </ReactFlow>
 
-          <div className="absolute left-2 top-2 z-10 flex items-center gap-1 rounded-md border bg-card p-1 shadow-lg">
-            <Button variant="ghost" size="icon" title={`${tx('Geri al')} (Ctrl+Z)`} aria-label={tx('Geri al')} onClick={undo}><Undo2 /></Button>
-            <Button variant="ghost" size="icon" title={`${tx('Yinele')} (Ctrl+Y)`} aria-label={tx('Yinele')} onClick={redo}><Redo2 /></Button>
+            <div className="absolute left-2 top-2 z-10 flex items-center gap-1 rounded-md border bg-card p-1 shadow-lg">
+              <Button variant="ghost" size="icon" title={`${tx('Geri al')} (Ctrl+Z)`} aria-label={tx('Geri al')} onClick={undo}><Undo2 /></Button>
+              <Button variant="ghost" size="icon" title={`${tx('Yinele')} (Ctrl+Y)`} aria-label={tx('Yinele')} onClick={redo}><Redo2 /></Button>
+            </div>
+
+            <div className="absolute right-2 top-2 z-10">
+              <DropdownMenu.Root>
+                <DropdownMenu.Trigger asChild>
+                  <Button size="sm" variant="secondary" className="shadow-lg" disabled={nodes.length === 0}><Download /> {tx('Dışa aktar')}</Button>
+                </DropdownMenu.Trigger>
+                <DropdownMenu.Portal>
+                  <DropdownMenu.Content align="end" sideOffset={4} className="z-50 min-w-48 rounded-md border bg-popover p-1 shadow-xl">
+                    <DropdownMenu.Item className={menuItem} onSelect={() => exportImage('png')}>{tx('PNG olarak kaydet')}</DropdownMenu.Item>
+                    <DropdownMenu.Item className={menuItem} onSelect={() => exportImage('svg')}>{tx('SVG olarak kaydet')}</DropdownMenu.Item>
+                    <DropdownMenu.Item className={menuItem} onSelect={copyMermaid}>{tx('Mermaid kodunu kopyala')}</DropdownMenu.Item>
+                  </DropdownMenu.Content>
+                </DropdownMenu.Portal>
+              </DropdownMenu.Root>
+            </div>
+
+            {nodes.length === 0 && (
+              <p className="pointer-events-none absolute inset-0 flex items-center justify-center p-6 text-center text-muted-foreground">
+                {tx('Soldan bir bileşen sürükle. Kenarındaki noktadan çekerek bağla, yazmak için çift tıkla.')}
+              </p>
+            )}
           </div>
-
-          <div className="absolute right-2 top-2 z-10">
-            <DropdownMenu.Root>
-              <DropdownMenu.Trigger asChild>
-                <Button size="sm" variant="secondary" className="shadow-lg" disabled={nodes.length === 0}><Download /> {tx('Dışa aktar')}</Button>
-              </DropdownMenu.Trigger>
-              <DropdownMenu.Portal>
-                <DropdownMenu.Content align="end" sideOffset={4} className="z-50 min-w-48 rounded-md border bg-popover p-1 shadow-xl">
-                  <DropdownMenu.Item className={menuItem} onSelect={() => exportImage('png')}>{tx('PNG olarak kaydet')}</DropdownMenu.Item>
-                  <DropdownMenu.Item className={menuItem} onSelect={() => exportImage('svg')}>{tx('SVG olarak kaydet')}</DropdownMenu.Item>
-                  <DropdownMenu.Item className={menuItem} onSelect={copyMermaid}>{tx('Mermaid kodunu kopyala')}</DropdownMenu.Item>
-                </DropdownMenu.Content>
-              </DropdownMenu.Portal>
-            </DropdownMenu.Root>
-          </div>
-
-          {nodes.length === 0 && (
-            <p className="pointer-events-none absolute inset-0 flex items-center justify-center p-6 text-center text-muted-foreground">
-              {tx('Soldan bir bileşen sürükle. Kenarındaki noktadan çekerek bağla, yazmak için çift tıkla.')}
-            </p>
-          )}
-        </div>
+        </CanvasMenu>
         {/* Panel hep yerinde durur: seçince açılsaydı tıklanan bileşeni kapatabilirdi. */}
-        <FormatPanel
-          nodes={pickedNodes}
-          edges={pickedEdges}
-          onStart={snapshot}
-          onNodes={styleNodes}
-          onEdges={styleEdges}
-          onLabel={setLabel}
-          onAlign={align}
-          onLayer={layer}
-          onGroup={group}
-          onDuplicate={duplicate}
-          onRemove={remove}
-        />
+        <Resizable side="right" storageKey="diagramFormatWidth" initial={224} min={200}>
+          <FormatPanel
+            nodes={pickedNodes}
+            edges={pickedEdges}
+            onStart={snapshot}
+            onNodes={styleNodes}
+            onEdges={styleEdges}
+            onLabel={setLabel}
+            onAlign={align}
+          />
+        </Resizable>
       </div>
     </Snapshot.Provider>
   )

@@ -19,7 +19,7 @@ export function Palette({ onAdd, onImage }: { onAdd: (spec: Spec) => void; onIma
   const tile = 'flex cursor-grab flex-col items-center gap-1 rounded-md border bg-card px-1 py-2 text-center text-[11px] leading-tight hover:bg-accent'
 
   return (
-    <aside aria-label={tx('Bileşenler')} className="flex w-44 shrink-0 flex-col border-r">
+    <aside aria-label={tx('Bileşenler')} className="flex min-w-0 flex-1 flex-col border-r">
       <div className="p-2">
         <Input className="h-8" placeholder={tx('Bileşen ara...')} value={query} onChange={(e) => setQuery(e.target.value)} />
       </div>
@@ -34,7 +34,7 @@ export function Palette({ onAdd, onImage }: { onAdd: (spec: Spec) => void; onIma
                 <ChevronDown className={cn('size-3.5 transition-transform', !open && '-rotate-90')} /> {name}
               </button>
               {open && (
-                <div className="grid grid-cols-2 gap-1">
+                <div className="grid grid-cols-[repeat(auto-fill,minmax(4.5rem,1fr))] gap-1">
                   {shown.map((spec) => {
                     const Icon = spec.icon
                     const body = <><Icon className="size-4 text-muted-foreground" /><span className="w-full break-words">{spec.label}</span></>

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import {
   AlignCenter, AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignHorizontalSpaceAround, AlignLeft, AlignRight,
-  AlignStartHorizontal, AlignStartVertical, AlignVerticalSpaceAround, Bold, BringToFront, Copy, Group, Italic, SendToBack, Trash2
+  AlignStartHorizontal, AlignStartVertical, AlignVerticalSpaceAround, Bold, Italic, Underline
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -61,7 +61,7 @@ function Colors({ title, value, options, onPick, onStart }: {
 }
 
 export function FormatPanel({
-  nodes, edges, onStart, onNodes, onEdges, onLabel, onAlign, onLayer, onGroup, onDuplicate, onRemove
+  nodes, edges, onStart, onNodes, onEdges, onLabel, onAlign
 }: {
   /** Seçili bileşenler ve oklar */
   nodes: ShapeNodeType[]
@@ -71,10 +71,6 @@ export function FormatPanel({
   onEdges: (patch: LinkData, live?: boolean) => void
   onLabel: (label: string) => void
   onAlign: (mode: AlignMode) => void
-  onLayer: (front: boolean) => void
-  onGroup: () => void
-  onDuplicate: () => void
-  onRemove: () => void
 }) {
   const node = nodes[0]?.data
   const edge = edges[0] && linkStyle(edges[0].data)
@@ -91,7 +87,7 @@ export function FormatPanel({
     ))
 
   return (
-    <aside aria-label={tx('Biçim')} className="flex w-56 shrink-0 flex-col gap-3 overflow-y-auto border-l p-3">
+    <aside aria-label={tx('Biçim')} className="flex min-w-0 flex-1 flex-col gap-3 overflow-y-auto border-l p-3">
       {!node && !edge && <p className="text-xs text-muted-foreground">{tx('Biçimlendirmek için bir bileşen veya ok seç.')}</p>}
       {node && (
         <>
@@ -104,11 +100,16 @@ export function FormatPanel({
           <Colors title={tx('Yazı rengi')} value={node.textColor ?? ''} options={['', '#18181b', '#ffffff', ...PRESETS]} onStart={onStart} onPick={(textColor, live) => onNodes({ textColor }, live)} />
           <Section title={tx('Yazı')}>
             <Select className="w-20" value={String(node.fontSize ?? 14)} onChange={(v) => onNodes({ fontSize: Number(v) })} options={[11, 12, 14, 18, 24, 32].map((s) => ({ value: String(s), label: String(s) }))} />
-            <Tool title={tx('Kalın')} on={!!node.bold} onClick={() => onNodes({ bold: !node.bold })}><Bold /></Tool>
-            <Tool title={tx('İtalik')} on={!!node.italic} onClick={() => onNodes({ italic: !node.italic })}><Italic /></Tool>
-            <Tool title={tx('Yazı sola')} on={node.align === 'left'} onClick={() => onNodes({ align: 'left' })}><AlignLeft /></Tool>
-            <Tool title={tx('Yazı ortaya')} on={node.align === 'center'} onClick={() => onNodes({ align: 'center' })}><AlignCenter /></Tool>
-            <Tool title={tx('Yazı sağa')} on={node.align === 'right'} onClick={() => onNodes({ align: 'right' })}><AlignRight /></Tool>
+            <div className="flex w-full gap-1">
+              <Tool title={tx('Yazı sola')} on={node.align === 'left'} onClick={() => onNodes({ align: 'left' })}><AlignLeft /></Tool>
+              <Tool title={tx('Yazı ortaya')} on={node.align === 'center'} onClick={() => onNodes({ align: 'center' })}><AlignCenter /></Tool>
+              <Tool title={tx('Yazı sağa')} on={node.align === 'right'} onClick={() => onNodes({ align: 'right' })}><AlignRight /></Tool>
+            </div>
+            <div className="flex w-full gap-1">
+              <Tool title={tx('Kalın')} on={!!node.bold} onClick={() => onNodes({ bold: !node.bold })}><Bold /></Tool>
+              <Tool title={tx('İtalik')} on={!!node.italic} onClick={() => onNodes({ italic: !node.italic })}><Italic /></Tool>
+              <Tool title={tx('Altı çizili')} on={!!node.underline} onClick={() => onNodes({ underline: !node.underline })}><Underline /></Tool>
+            </div>
           </Section>
           {nodes.length > 1 && (
             <Section title={tx('Hizalama')}>
@@ -117,11 +118,6 @@ export function FormatPanel({
               ))}
             </Section>
           )}
-          <Section title={tx('Katman')}>
-            <Tool title={tx('Öne getir')} onClick={() => onLayer(true)}><BringToFront /></Tool>
-            <Tool title={tx('Arkaya gönder')} onClick={() => onLayer(false)}><SendToBack /></Tool>
-            <Tool title={tx('Grupla (çerçeveye al)')} onClick={onGroup}><Group /></Tool>
-          </Section>
         </>
       )}
       {edge && (
@@ -147,10 +143,6 @@ export function FormatPanel({
           </Section>
         </>
       )}
-      {(node || edge) && <div className="mt-auto flex gap-1 border-t pt-2">
-        {node && <Button size="sm" variant="secondary" className="flex-1" title="Ctrl+D" onClick={onDuplicate}><Copy /> {tx('Çoğalt')}</Button>}
-        <Button size="sm" variant="ghost" className="flex-1" title="Delete" onClick={onRemove}><Trash2 /> {tx('Sil')}</Button>
-      </div>}
     </aside>
   )
 }

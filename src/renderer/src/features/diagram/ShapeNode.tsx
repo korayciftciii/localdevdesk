@@ -34,6 +34,7 @@ export function ShapeNode({ id, data, selected }: NodeProps<ShapeNodeType>) {
     fontSize: data.fontSize ?? 14,
     fontWeight: data.bold ? 700 : undefined,
     fontStyle: data.italic ? 'italic' : undefined,
+    textDecoration: data.underline ? 'underline' : undefined,
     lineHeight: '20px',
     textAlign: align
   }

@@ -57,6 +57,8 @@ export function WorkPlan({ project, onOpen }: { project: Project; onOpen: (taskI
 
   const section = (phase: WorkPackage | null, index: number) => {
     const items = mine.filter((t) => (phase ? t.phaseId === phase.id : !phases.some((p) => p.id === t.phaseId)))
+    // "İş paketsiz" bölümü yalnızca pakete bağlı olmayan görev varsa görünür.
+    if (!phase && !items.length) return null
     const number = phase ? String(index + 1) : String(phases.length + 1)
     const done = items.filter((t) => t.completedAt).length
     const spent = spentOf(items.flatMap(withChildren))

@@ -67,13 +67,13 @@ function drawNode(node: ShapeNodeType, { measure, icon }: Renderers): string {
     else out += `${fill === 'transparent' ? '' : `<rect ${rect} fill="#ffffff"/>`}<rect ${rect} fill="${fill}" ${pen}/>`
   } else if (data.fill) out += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${data.fill}"/>`
 
-  const style = `fill="${ink}" font-size="${size}"${data.bold || (framed && data.bold !== false) ? ' font-weight="600"' : ''}${data.italic ? ' font-style="italic"' : ''}`
+  const style = `fill="${ink}" font-size="${size}"${data.bold || (framed && data.bold !== false) ? ' font-weight="600"' : ''}${data.italic ? ' font-style="italic"' : ''}${data.underline ? ' text-decoration="underline"' : ''}`
   const anchor = (pad: number) =>
     align === 'left' ? `x="${x + pad}"` : align === 'right' ? `x="${x + w - pad}" text-anchor="end"` : `x="${x + w / 2}" text-anchor="middle"`
 
   if (table) {
     const [title, ...rows] = text.split('\n')
-    out += `<text x="${x + w / 2}" y="${y + 20}" text-anchor="middle" fill="${ink}" font-size="${size}" font-weight="600">${xml(title)}</text>`
+    out += `<text x="${x + w / 2}" y="${y + 20}" text-anchor="middle" fill="${ink}" font-size="${size}" font-weight="600"${data.underline ? ' text-decoration="underline"' : ''}>${xml(title)}</text>`
     out += `<path d="M${x} ${y + 30}H${x + w}" stroke="${stroke}"/>`
     out += rows.map((row, i) => {
       const top = y + 34 + i * 20
